@@ -8,6 +8,8 @@
  * BZL (なるほどえたきちのブログじゃねーの), https://blog.bzl-web.com/entry/2020/08/31/202306
  * The code follows 6genTidSearch's classes TinyMT, BlinkTimer, BlinkTimeLine and the XY tab's step handlers, and is
  * checked against them (golden data produced by running 6genTidSearch's own code).
+ * Model::Game adds what an emulated X (v1.5, 2026-12-06) showed 6genTidSearch's timeline misses: the protagonist's
+ * first blink after joining and after the 4th step, and the girl's 4th step delay.
  */
 
 #ifndef XYTID_HPP
@@ -48,6 +50,26 @@ namespace XYTid
     constexpr u32 STEP4_RESET_BOY = 116; ///< name confirmed: the protagonist's counter is reset (boy)
     constexpr u32 STEP4_RESET_GIRL = 136; ///< (girl)
     constexpr u32 ID_DRAW = 660; ///< the ID is drawn this many frames after the snapshot frame (+ the A press)
+
+    // The game where it differs from 6genTidSearch (X v1.5 in Azahar, 2026-12-06: every draw frame and every row boundary
+    // of a 476-press map per gender)
+    constexpr int PROTAGONIST = 3; ///< the protagonist's character index (4th to join)
+    constexpr u32 PROTAGONIST_SHORT = 2; ///< the protagonist's first interval after joining / after the 4th step is this
+                                         ///< much shorter, and it draws before the other characters in that frame
+    constexpr u32 STEP4_RESET_GIRL_GAME = 138; ///< name confirmed: the protagonist's counter is reset (girl)
+
+    /// Which timeline: the game's (default), or 6genTidSearch's exactly (its golden tests)
+    enum class Model
+    {
+        Game,
+        SixGenTidSearch
+    };
+
+    /// Frames from the 4th step press to the protagonist's reset (the snapshot frame)
+    constexpr u32 step4Reset(bool boy, Model model)
+    {
+        return boy ? STEP4_RESET_BOY : model == Model::Game ? STEP4_RESET_GIRL_GAME : STEP4_RESET_GIRL;
+    }
 
     /// Frames for a duration in ms, truncated, as 6genTidSearch does
     u32 msToFrames(double ms);
@@ -121,7 +143,7 @@ namespace XYTid
         static constexpr int MAX_NPC = 20;
 
         /// Builds the timeline at a state with \p npc characters: each draws its first interval, shortened by START_COUNTER
-        Timeline(const std::array<u32, 4> &state, u32 npc);
+        Timeline(const std::array<u32, 4> &state, u32 npc, Model model = Model::Game);
 
         /// One frame for every character; returns true if the first character (the professor) drew a new interval
         bool processFrame();
@@ -142,8 +164,14 @@ namespace XYTid
             drawn++;
         }
 
+        /// Characters joining (counter 0) draw at the next frame; with Model::Game, the protagonist first and
+        /// PROTAGONIST_SHORT shorter
         void setNpc(u32 count)
         {
+            if (model == Model::Game && npc <= PROTAGONIST && PROTAGONIST < static_cast<int>(count))
+            {
+                fresh[PROTAGONIST] = true;
+            }
             npc = count;
         }
 
@@ -152,9 +180,22 @@ namespace XYTid
             return npc;
         }
 
+        /// The character draws at the next frame; with Model::Game, the protagonist first and PROTAGONIST_SHORT shorter
         void resetCounter(int index)
         {
             counter[index] = 0;
+            fresh[index] = model == Model::Game && index == PROTAGONIST;
+        }
+
+        /// Sets a character's counter (frames to its next draw), e.g. from a state read in the game
+        void setCounter(int index, u32 value)
+        {
+            counter[index] = value;
+        }
+
+        Model getModel() const
+        {
+            return model;
         }
 
         /// The next TinyMT output (the one an ID would take now)
@@ -182,8 +223,10 @@ namespace XYTid
     private:
         Tiny mt;
         std::array<u32, MAX_NPC> counter {};
+        std::array<bool, MAX_NPC> fresh {}; ///< protagonist joined or reset, not drawn yet (Model::Game)
         u32 npc;
         u32 drawn = 0;
+        Model model;
     };
 
     /// One ID the A press can give after the 4th step
@@ -212,7 +255,7 @@ namespace XYTid
     {
     public:
         /// \p state = TinyMT state at the first tap; \p elapsedMs = time from the first tap to now
-        Session(const std::array<u32, 4> &state, double elapsedMs);
+        Session(const std::array<u32, 4> &state, double elapsedMs, Model model = Model::Game);
 
         /// Runs up to and including wall frame \p frame; professor draws are appended to \p blinks if given
         void advanceTo(u32 frame, std::vector<u32> *blinks = nullptr);
@@ -287,6 +330,7 @@ namespace XYTid
         bool running = true;
         bool boy = true;
         bool snapshotTaken = false;
+        Model model;
     };
 
     /// Local socket name PokeTimerPlus listens on for "Send to PokeTimerPlus"

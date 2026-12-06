@@ -56,7 +56,7 @@ void XYTidTest::timeline()
     for (const auto &c : golden["timeline"])
     {
         bool boy = c["male"].get<bool>();
-        Session session(words(c["state"]), c["elapsedMs"].get<u32>());
+        Session session(words(c["state"]), c["elapsedMs"].get<u32>(), Model::SixGenTidSearch);
         std::vector<u32> blinks;
         for (const auto &n : c["nudges"])
         {
@@ -69,7 +69,7 @@ void XYTidTest::timeline()
             session.advanceTo(press, &blinks);
             QCOMPARE(session.step(press, boy), i + 1);
         }
-        session.advanceTo(c["steps"][3].get<u32>() + (boy ? STEP4_RESET_BOY : STEP4_RESET_GIRL), &blinks);
+        session.advanceTo(c["steps"][3].get<u32>() + step4Reset(boy, Model::SixGenTidSearch), &blinks);
         QVERIFY(session.hasSnapshot());
         QCOMPARE(session.getSnapshot().getState(), words(c["snapshot"]["seed"]));
 
@@ -79,7 +79,7 @@ void XYTidTest::timeline()
             QCOMPARE(blinks[i], expected[i].get<u32>());
         }
         // upcomingBlinks must match what running the session gives
-        Session fresh(words(c["state"]), c["elapsedMs"].get<u32>());
+        Session fresh(words(c["state"]), c["elapsedMs"].get<u32>(), Model::SixGenTidSearch);
         std::vector<u32> ahead = fresh.upcomingBlinks(c["steps"][0].get<u32>());
         std::vector<u32> ran;
         fresh.advanceTo(c["steps"][0].get<u32>(), &ran);

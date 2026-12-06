@@ -6,6 +6,7 @@
  *
  * Method and every timeline value come from BZL's 6genTidSearch (2020), used with his permission:
  * BZL (なるほどえたきちのブログじゃねーの), https://blog.bzl-web.com/entry/2020/08/31/202306
+ * Model::Game: corrections measured on an emulated X (see XYTid.hpp).
  */
 
 #include "XYTid.hpp"
@@ -128,7 +129,7 @@ namespace XYTid
         return hit;
     }
 
-    Timeline::Timeline(const std::array<u32, 4> &state, u32 npc) : mt(Tiny::fromState(state)), npc(npc)
+    Timeline::Timeline(const std::array<u32, 4> &state, u32 npc, Model model) : mt(Tiny::fromState(state)), npc(npc), model(model)
     {
         for (u32 i = 0; i < npc; i++)
         {
@@ -140,22 +141,31 @@ namespace XYTid
     bool Timeline::processFrame()
     {
         bool professor = false;
-        for (u32 i = 0; i < npc; i++)
+        const std::array<bool, MAX_NPC> first = fresh; // a joined / reset protagonist draws first (Model::Game)
+        for (int pass = 0; pass < 2; pass++)
         {
-            if (counter[i] != 0 && --counter[i] != 0)
+            for (u32 i = 0; i < npc; i++)
             {
-                continue;
+                if (first[i] != (pass == 0) || (counter[i] != 0 && --counter[i] != 0))
+                {
+                    continue;
+                }
+                counter[i] = blinkInterval(mt.next());
+                if (fresh[i])
+                {
+                    counter[i] -= PROTAGONIST_SHORT;
+                    fresh[i] = false;
+                }
+                drawn++;
+                professor |= i == 0;
             }
-            counter[i] = blinkInterval(mt.next());
-            drawn++;
-            professor |= i == 0;
         }
         return professor;
     }
 
     std::vector<Row> waitList(const Timeline &snapshot, bool boy, u32 rows)
     {
-        const u32 reset = boy ? STEP4_RESET_BOY : STEP4_RESET_GIRL;
+        const u32 reset = step4Reset(boy, snapshot.getModel());
         Timeline t = snapshot;
         t.setNpc(4);
         t.skip(ID_DRAW);
@@ -184,7 +194,8 @@ namespace XYTid
         return list;
     }
 
-    Session::Session(const std::array<u32, 4> &state, double elapsedMs) : timeline(state, 1), snapshot(state, 1)
+    Session::Session(const std::array<u32, 4> &state, double elapsedMs, Model model) :
+        timeline(state, 1, model), snapshot(state, 1, model), model(model)
     {
         timeline.skip(msToFrames(elapsedMs) + START_SKIP);
     }
@@ -215,7 +226,7 @@ namespace XYTid
                     timeline.setNpc(4);
                     break;
                 case Event::Snapshot:
-                    timeline.resetCounter(3);
+                    timeline.resetCounter(PROTAGONIST);
                     snapshot = timeline;
                     snapshotTaken = true;
                     break;
@@ -280,7 +291,7 @@ namespace XYTid
         case 4:
             boy = isBoy;
             step4Press = press;
-            events.emplace(press + (boy ? STEP4_RESET_BOY : STEP4_RESET_GIRL), Event::Snapshot);
+            events.emplace(press + step4Reset(boy, model), Event::Snapshot);
             break;
         }
         return steps;
