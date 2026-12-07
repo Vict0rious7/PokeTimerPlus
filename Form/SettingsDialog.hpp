@@ -26,6 +26,10 @@ struct AppSettings
     bool visual = true;
     bool precisionCalibration = false;
     int minimumLengthSeconds = 14;
+    // A countdown before every timer but XY TID; the reset / clock confirm comes on its last beep. Off: start
+    // the timer at the reset itself (Victor, 2026-12-07: the Gen 3 pre-timer is deprecated).
+    bool preTimer = false;
+    int preTimerMs = 5000; // EonTimer's Gen 3 default
     QString output; // empty = system default
     QString theme = QStringLiteral("auto");
 
@@ -43,9 +47,9 @@ public:
 private:
     AppSettings base_;
     TimerController *controller_;
-    QSpinBox *count_, *interval_, *minimumLength_;
+    QSpinBox *count_, *interval_, *minimumLength_, *preTimerMs_;
     QComboBox *sound_, *output_, *theme_;
-    QCheckBox *audio_, *visual_, *precision_;
+    QCheckBox *audio_, *visual_, *precision_, *preTimer_;
 };
 
 #endif // SETTINGSDIALOG_HPP

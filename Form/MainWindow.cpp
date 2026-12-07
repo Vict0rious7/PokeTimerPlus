@@ -11,6 +11,7 @@
 #include <AppVersion.hpp>
 #include <Core/Gen6/XYTid.hpp>
 #include <Core/Timer/FrameRate.hpp>
+#include <Core/Timer/Schedule.hpp>
 #include <Core/Util/Clock.hpp>
 #include <QApplication>
 #include <QCloseEvent>
@@ -95,8 +96,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), controller_(new T
     applySettings();
     connect(controller_, &TimerController::outputChanged, this, &MainWindow::outputChanged);
     connect(controller_, &TimerController::outputProblem, this, [this](const QString &t) { statusBar()->showMessage(t, 10000); });
-    connect(controller_, &TimerController::progress, this,
-            [this](int phase, double remaining, double next, double) { display_->showProgress(phase, remaining, next); });
+    connect(controller_, &TimerController::progress, this, [this](int phase, double remaining, double next, double) {
+        display_->showProgress(phase - (runPreTimer_ ? 1 : 0), remaining, next); // pre-timer shows as phase -1
+    });
     connect(controller_, &TimerController::continuousProgress, display_, &TimerDisplay::showContinuous);
     connect(controller_, &TimerController::beep, display_, &TimerDisplay::flash);
     connect(controller_, &TimerController::finished, this, &MainWindow::finished);
@@ -426,6 +428,11 @@ Calibrator MainWindow::calibrator() const
     return Calibrator(FrameRates::fps(id, customFps_->value()), settings_.precisionCalibration, settings_.minimumLengthSeconds);
 }
 
+double MainWindow::preTimerMs() const
+{
+    return settings_.preTimer ? settings_.preTimerMs : 0;
+}
+
 std::string MainWindow::currentKey() const
 {
     const RngType *t = type();
@@ -528,11 +535,11 @@ void MainWindow::updatePreview()
     const Calibrator cal = calibrator();
     if (p->current()->isContinuous())
     {
-        display_->showPhases(0, std::numeric_limits<double>::quiet_NaN());
+        display_->showPhases(preTimerMs(), std::numeric_limits<double>::quiet_NaN());
         display_->setMinutesBefore(-1);
         return;
     }
-    const auto phases = p->current()->phases(cal);
+    const auto phases = withPreTimer(p->current()->phases(cal), preTimerMs());
     display_->showPhases(phases.empty() ? 0 : phases[0], phases.size() > 1 ? phases[1] : std::numeric_limits<double>::quiet_NaN());
     display_->setMinutesBefore(p->current()->minutesBefore(cal));
 }
@@ -604,7 +611,8 @@ void MainWindow::startStop()
     }
     if (p->current()->isContinuous())
     {
-        controller_->startContinuous();
+        runPreTimer_ = preTimerMs() > 0;
+        controller_->startContinuous(preTimerMs());
     }
     else
     {
@@ -614,7 +622,8 @@ void MainWindow::startStop()
             statusBar()->showMessage(tr("Enter the targets first."), 4000);
             return;
         }
-        controller_->start(phases);
+        runPreTimer_ = preTimerMs() > 0;
+        controller_->start(withPreTimer(phases, preTimerMs()));
     }
     setRunningUi(true);
 }
@@ -651,7 +660,7 @@ void MainWindow::setTarget()
     {
         return;
     }
-    if (!controller_->setPhase(1, gen3->targetPhase(calibrator())))
+    if (!controller_->setPhase(runPreTimer_ ? 1 : 0, gen3->targetPhase(calibrator())))
     {
         statusBar()->showMessage(tr("That target has already passed."), 5000);
     }

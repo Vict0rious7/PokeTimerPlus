@@ -17,6 +17,8 @@ private slots:
     void flowingTarget();
     void appendTarget();
     void phaseAt();
+    void preTimer();
+    void preTimerContinuous();
 };
 
 #endif // SCHEDULETEST_HPP

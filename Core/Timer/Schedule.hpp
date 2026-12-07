@@ -80,4 +80,17 @@ private:
  */
 std::vector<Beep> beepsForTargets(const std::vector<double> &targetsMs, int beepCount, double beepIntervalMs);
 
+/**
+ * @brief Settings "Pre-timer": a countdown put before a timer's own phases. The game is reset (or the
+ *        clock confirmed) on its last beep, so the timer's phases, targets and calibrations still count
+ *        from that moment. Unchanged if preTimerMs <= 0 or there are no phases.
+ */
+std::vector<double> withPreTimer(std::vector<double> phases, double preTimerMs);
+
+/**
+ * @brief Pre-timer beeps for a continuous timer whose clock (ms 0) starts at the pre-timer's end:
+ *        the same beeps as a phase of preTimerMs, so times run from -preTimerMs to 0 (phase -1).
+ */
+std::vector<Beep> preTimerBeeps(double preTimerMs, int beepCount, double beepIntervalMs);
+
 #endif // SCHEDULE_HPP

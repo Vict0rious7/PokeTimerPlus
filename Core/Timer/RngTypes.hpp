@@ -14,7 +14,7 @@
 
 enum class TimerTemplate
 {
-    Gen3Frames, // EonTimer Gen 3: pre-timer + target frame, calibration in ms
+    Gen3Frames, // EonTimer Gen 3: target frame, calibration in ms (pre-timer: Settings, for every template but XYTid)
     SeedAdvances, // FRLG: initial seed time (ms) + advances, each with its own calibration
     Gen4Delay, // EonTimer Gen 4: target delay + second, calibrated delay + second
     Gen5, // EonTimer Gen 5 modes

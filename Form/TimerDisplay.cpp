@@ -80,7 +80,7 @@ void TimerDisplay::showPhases(double current, double next)
 
 void TimerDisplay::showProgress(int phase, double remaining, double next)
 {
-    phase_->setText(tr("Phase %1").arg(phase + 1));
+    phase_->setText(phase < 0 ? tr("Pre-timer") : tr("Phase %1").arg(phase + 1));
     current_->setText(format(remaining));
     next_->setText(std::isnan(next) ? QString() : tr("Next: %1").arg(format(next)));
 }

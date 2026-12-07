@@ -132,15 +132,12 @@ Gen3FramesPanel::Gen3FramesPanel(QWidget *parent) : TimerPanel(parent)
     layout->addWidget(group(tr("Calibration"), calibration));
     layout->addStretch();
 
-    preTimer_ = spin(0, 3600000, tr(" ms"));
-    preTimer_->setValue(5000);
     targetFrame_ = targetSpin(100000000);
     variable_ = new QCheckBox(tr("Variable target (enter the frame while the timer runs)"));
     setTarget_ = new QPushButton(tr("Set"));
     auto *row = new QHBoxLayout;
     row->addWidget(targetFrame_, 1);
     row->addWidget(setTarget_);
-    targets->addRow(tr("Pre-timer"), preTimer_);
     targets->addRow(tr("Target frame"), row);
     targets->addRow(QString(), variable_);
 
@@ -149,7 +146,6 @@ Gen3FramesPanel::Gen3FramesPanel(QWidget *parent) : TimerPanel(parent)
     calibration->addRow(tr("Calibration"), calibration_);
     calibration->addRow(tr("Frame hit"), frameHit_);
 
-    watch(preTimer_, false);
     watch(targetFrame_, false);
     watch(calibration_, true);
     connect(variable_, &QCheckBox::toggled, this, [this] {
@@ -171,7 +167,6 @@ void Gen3FramesPanel::updateRows()
     setTarget_->setVisible(variable_->isChecked());
     setTarget_->setEnabled(running_);
     variable_->setEnabled(!running_);
-    preTimer_->setEnabled(!running_);
     targetFrame_->setEnabled(!running_ || variable_->isChecked());
 }
 
@@ -201,12 +196,16 @@ void Gen3FramesPanel::setCalibration(const Fields &f)
 
 std::vector<double> Gen3FramesPanel::phases(const Calibrator &calibrator) const
 {
-    Gen3Targets t { variable_->isChecked() ? Gen3Mode::VariableTarget : Gen3Mode::Standard, preTimer_->value(), targetFrame_->value() };
-    if (t.mode == Gen3Mode::Standard && t.targetFrame == 0)
+    // EonTimer's Gen 3 timer without its pre-timer phase: the window adds the Settings pre-timer (if on).
+    if (variable_->isChecked())
+    {
+        return { Timers::Infinity };
+    }
+    if (targetFrame_->value() == 0)
     {
         return {};
     }
-    return Timers::gen3Phases(calibrator, t, calibration_->value());
+    return { targetPhase(calibrator) };
 }
 
 double Gen3FramesPanel::targetPhase(const Calibrator &calibrator) const

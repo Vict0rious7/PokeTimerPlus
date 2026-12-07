@@ -40,8 +40,9 @@ public:
     // Flowing target: change a phase while running (Gen 3 Variable Target)
     bool setPhase(int phase, double durationMs);
 
-    // Continuous timer (FlowTimer-style): runs until stopped, targets (ms from start) added on the fly
-    void startContinuous();
+    // Continuous timer (FlowTimer-style): runs until stopped, targets (ms from start) added on the fly. With a
+    // pre-timer, "start" is the pre-timer's end: it counts down first (progress phase 0), then the clock runs.
+    void startContinuous(double preTimerMs = 0);
     bool isContinuous() const;
     bool addTarget(double ms); // false if already past
     void removeLastTarget();
@@ -80,6 +81,7 @@ private:
     bool external_ = false;
     std::vector<double> externalBeeps_; // absolute ms
     std::vector<double> targets_; // continuous targets, ms from start
+    double preTimerMs_ = 0; // continuous: startMs_ is the pre-timer's end
     QTimer *timer_;
     double startMs_ = 0;
     int count_ = 6;

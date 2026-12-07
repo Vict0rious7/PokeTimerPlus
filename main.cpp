@@ -5,6 +5,7 @@
  */
 
 #include <Form/MainWindow.hpp>
+#include <Form/SettingsDialog.hpp>
 #include <QApplication>
 #include <QIcon>
 #include <QLocale>
@@ -40,6 +41,18 @@ int main(int argc, char *argv[])
     {
         QTimer::singleShot(1200, &window, [&window, shot] {
             window.grab().save(shot);
+            window.close();
+        });
+    }
+    // Development aid: POKETIMERPLUS_SCREENSHOT_SETTINGS=path.png saves the Settings dialog (current settings) and quits.
+    const QString settingsShot = qEnvironmentVariable("POKETIMERPLUS_SCREENSHOT_SETTINGS");
+    if (!settingsShot.isEmpty())
+    {
+        QTimer::singleShot(1200, &window, [&window, settingsShot] {
+            SettingsDialog dialog(AppSettings::load(), nullptr, &window);
+            dialog.show();
+            QApplication::processEvents();
+            dialog.grab().save(settingsShot);
             window.close();
         });
     }

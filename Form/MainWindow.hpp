@@ -48,6 +48,7 @@ private:
     TimerPanel *panelFor(const RngType &type);
     void prefill(const RngType &type, TimerPanel *panel);
     Calibrator calibrator() const;
+    double preTimerMs() const; // Settings pre-timer, 0 when off
     std::string currentKey() const;
     void saveCalibration();
     void updateSaveState();
@@ -77,6 +78,7 @@ private:
     int consoleIndex_ = 0;
     std::string typeId_;
     std::map<std::string, TimerPanel *> panels_;
+    bool runPreTimer_ = false; // the running timer started with a pre-timer phase
 
     TimerController *controller_;
     QTabBar *consoles_;

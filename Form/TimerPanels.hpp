@@ -91,7 +91,7 @@ protected:
     bool loading_ = false;
 };
 
-// EonTimer Gen 3: pre-timer + target frame, calibration in ms. Fields: ms
+// EonTimer Gen 3: target frame, calibration in ms (the pre-timer is the Settings one, added at Start). Fields: ms
 class Gen3FramesPanel : public TimerPanel
 {
     Q_OBJECT
@@ -106,7 +106,7 @@ public:
 
 private:
     void updateRows();
-    QSpinBox *preTimer_, *targetFrame_;
+    QSpinBox *targetFrame_;
     QCheckBox *variable_;
     QPushButton *setTarget_;
     QDoubleSpinBox *calibration_;

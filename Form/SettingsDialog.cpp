@@ -44,6 +44,8 @@ AppSettings AppSettings::load()
     a.visual = s.value("beeps/visual", a.visual).toBool();
     a.precisionCalibration = s.value("timer/precisionCalibration", a.precisionCalibration).toBool();
     a.minimumLengthSeconds = std::clamp(s.value("timer/minimumLength", a.minimumLengthSeconds).toInt(), 1, 60);
+    a.preTimer = s.value("timer/preTimer", a.preTimer).toBool();
+    a.preTimerMs = std::clamp(s.value("timer/preTimerMs", a.preTimerMs).toInt(), 1, 600000);
     a.output = s.value("output", a.output).toString();
     a.theme = s.value("style", a.theme).toString(); // same key as PokeFinder
     return a;
@@ -59,6 +61,8 @@ void AppSettings::save() const
     s.setValue("beeps/visual", visual);
     s.setValue("timer/precisionCalibration", precisionCalibration);
     s.setValue("timer/minimumLength", minimumLengthSeconds);
+    s.setValue("timer/preTimer", preTimer);
+    s.setValue("timer/preTimerMs", preTimerMs);
     s.setValue("output", output);
     s.setValue("style", theme);
 }
@@ -110,6 +114,23 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, TimerController *con
     minimumLength_->setSuffix(tr(" s"));
     minimumLength_->setValue(settings.minimumLengthSeconds);
     minimumLength_->setToolTip(tr("Gen 4/5: a first phase shorter than this gets a minute added, as in EonTimer."));
+    preTimer_ = new QCheckBox(tr("Pre-timer"));
+    preTimer_->setChecked(settings.preTimer);
+    preTimer_->setToolTip(tr("A countdown before every timer (all but XY TID): press Start, then reset or confirm the clock "
+                             "on its last beep. Unchecked: press Start at the moment you reset. Targets and calibrations "
+                             "count from the reset either way."));
+    preTimerMs_ = new QSpinBox;
+    preTimerMs_->setRange(1, 600000);
+    preTimerMs_->setSuffix(tr(" ms"));
+    preTimerMs_->setValue(settings.preTimerMs);
+    preTimerMs_->setEnabled(settings.preTimer);
+    preTimerMs_->setToolTip(preTimer_->toolTip());
+    connect(preTimer_, &QCheckBox::toggled, preTimerMs_, &QWidget::setEnabled);
+    auto *preTimerRow = new QHBoxLayout;
+    preTimerRow->addWidget(preTimer_);
+    preTimerRow->addWidget(preTimerMs_);
+    preTimerRow->addStretch();
+    timerForm->addRow(QString(), preTimerRow);
     timerForm->addRow(QString(), precision_);
     timerForm->addRow(tr("Minimum length"), minimumLength_);
     layout->addWidget(timerBox);
@@ -162,6 +183,8 @@ AppSettings SettingsDialog::settings() const
     a.visual = visual_->isChecked();
     a.precisionCalibration = precision_->isChecked();
     a.minimumLengthSeconds = minimumLength_->value();
+    a.preTimer = preTimer_->isChecked();
+    a.preTimerMs = preTimerMs_->value();
     a.output = output_->currentData().toString();
     a.theme = theme_->currentData().toString();
     return a;

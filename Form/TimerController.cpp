@@ -9,6 +9,7 @@
 #include <QMetaObject>
 #include <QPointer>
 #include <QTimer>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -119,9 +120,10 @@ void TimerController::start(const std::vector<double> &phases)
     tick();
 }
 
-void TimerController::startContinuous()
+void TimerController::startContinuous(double preTimerMs)
 {
-    startMs_ = Clock::nowMs();
+    preTimerMs_ = std::max(0.0, preTimerMs);
+    startMs_ = Clock::nowMs() + preTimerMs_;
     continuous_ = true;
     targets_.clear();
     schedule_.reset();
@@ -199,6 +201,7 @@ void TimerController::stop()
 {
     timer_->stop();
     continuous_ = false;
+    preTimerMs_ = 0;
     external_ = false;
     externalBeeps_.clear();
     targets_.clear();
@@ -245,7 +248,12 @@ void TimerController::pushSchedule()
     }
     else if (continuous_)
     {
+        std::vector<Beep> all = preTimerBeeps(preTimerMs_, count_, intervalMs_);
         for (const Beep &b : beepsForTargets(targets_, count_, intervalMs_))
+        {
+            all.push_back(b);
+        }
+        for (const Beep &b : all)
         {
             if (b.ms > elapsed - 5)
             {
@@ -302,6 +310,12 @@ void TimerController::tick()
     if (external_)
     {
         emit externalTick(now, elapsed);
+        return;
+    }
+
+    if (continuous_ && elapsed < 0)
+    {
+        emit progress(0, -elapsed, std::numeric_limits<double>::quiet_NaN(), elapsed); // pre-timer
         return;
     }
 

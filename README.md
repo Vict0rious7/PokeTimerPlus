@@ -30,6 +30,7 @@
 
 **Comfort**
 - Beep count, interval and sound, and an optional screen flash on each beep.
+- **Pre-timer** (Settings, off by default): a countdown before every timer except XY TID. Press Start, then reset (or confirm the clock) on its last beep. With it off, press Start at the moment you reset. Targets and saved calibrations count from the reset either way.
 - PokeFinderPlus look (Fusion, Auto / Dark / Light).
 - Decimals always use a dot, whatever the system region.
 
@@ -73,7 +74,7 @@ Saved calibrations: `~/Library/Application Support/PokeTimerPlus/PokeTimerPlus/c
 
 ## Development aids
 
-`POKETIMERPLUS_SCREENSHOT=<png>` saves the window and quits; `POKETIMERPLUS_AUTOSTART=<ms>` clicks Start after that delay.
+`POKETIMERPLUS_SCREENSHOT=<png>` saves the window and quits (`POKETIMERPLUS_SCREENSHOT_SETTINGS=<png>`: the Settings dialog); `POKETIMERPLUS_AUTOSTART=<ms>` clicks Start after that delay.
 
 ## Licence and credits
 

@@ -124,3 +124,27 @@ std::vector<Beep> beepsForTargets(const std::vector<double> &targetsMs, int beep
     std::sort(out.begin(), out.end(), [](const Beep &a, const Beep &b) { return a.ms < b.ms; });
     return out;
 }
+
+std::vector<double> withPreTimer(std::vector<double> phases, double preTimerMs)
+{
+    if (preTimerMs > 0 && !phases.empty())
+    {
+        phases.insert(phases.begin(), preTimerMs);
+    }
+    return phases;
+}
+
+std::vector<Beep> preTimerBeeps(double preTimerMs, int beepCount, double beepIntervalMs)
+{
+    if (preTimerMs <= 0)
+    {
+        return {};
+    }
+    std::vector<Beep> out = Schedule({ preTimerMs }, beepCount, beepIntervalMs).beeps();
+    for (Beep &b : out)
+    {
+        b.ms -= preTimerMs;
+        b.phase = -1;
+    }
+    return out;
+}

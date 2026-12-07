@@ -18,7 +18,7 @@ public:
     explicit TimerDisplay(QWidget *parent = nullptr);
 
     void showPhases(double current, double next); // idle preview
-    void showProgress(int phase, double remaining, double next);
+    void showProgress(int phase, double remaining, double next); // phase < 0: the pre-timer
     void showContinuous(double elapsed, double toNext, int targetsLeft);
     void setMinutesBefore(int minutes); // -1 hides it
     void showLabelled(const QString &label, double remaining, double elapsed); // XY TID
