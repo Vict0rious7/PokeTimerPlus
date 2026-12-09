@@ -23,7 +23,12 @@ class QLocalServer;
 class QLocalSocket;
 class QPushButton;
 class QStackedWidget;
-class QTabBar;
+class QTimer;
+namespace PokePlus
+{
+    class Details;
+    class Frame;
+}
 class TimerController;
 class TimerDisplay;
 class TimerPanel;
@@ -43,6 +48,7 @@ protected:
 
 private:
     void buildUi();
+    void showConsole(int index); // the frame's tab: moves the shared columns into its page
     void selectConsole(int index);
     void selectType(const std::string &id);
     void hardwareChanged();
@@ -69,6 +75,8 @@ private:
     void openSettings();
     void outputChanged();
     void saveStore();
+    void showMessage(const QString &text, int ms); // in the frame's status bar, then gone
+    void restyle(); // after a theme change
 
     const Console &console() const;
     const RngType *type() const;
@@ -82,20 +90,23 @@ private:
     bool runPreTimer_ = false; // the running timer started with a pre-timer phase
 
     TimerController *controller_;
-    QTabBar *consoles_;
+    PokePlus::Frame *frame_;
+    QWidget *columns_; // RNG list · panel · Timer, shared by the console tabs
+    QList<QWidget *> consolePages_;
     QComboBox *hardware_;
     QGroupBox *hwBox_;
     QDoubleSpinBox *customFps_;
     QListWidget *types_;
-    QLabel *title_;
     QStackedWidget *stack_;
-    QLabel *note_;
+    QLabel *note_; // the section's note, when it is one sentence
+    PokePlus::Details *noteDetails_; // its first sentence, the rest behind Details
     QPushButton *saveButton_;
     QLabel *saveState_;
     TimerDisplay *display_;
     QPushButton *updateButton_;
     QPushButton *startButton_;
     QLabel *outputLabel_;
+    QTimer *messageTimer_;
     QLocalServer *server_ = nullptr;
 };
 

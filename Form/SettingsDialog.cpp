@@ -6,17 +6,16 @@
 
 #include "TimerController.hpp"
 #include <Core/Audio/AudioEngine.hpp>
+#include <PokePlusUi/Widgets.hpp>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include <QFile>
-#include <QFormLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QPushButton>
 #include <QSettings>
 #include <QSpinBox>
-#include <QVBoxLayout>
+#include <QStandardPaths>
 
 Audio::Sound loadSound(const QString &name)
 {
@@ -26,7 +25,7 @@ Audio::Sound loadSound(const QString &name)
         f.setFileName(QStringLiteral(":/sounds/beep.wav"));
         if (!f.open(QIODevice::ReadOnly))
         {
-            return {};
+            return { };
         }
     }
     QByteArray b = f.readAll();
@@ -67,14 +66,25 @@ void AppSettings::save() const
     s.setValue("style", theme);
 }
 
-SettingsDialog::SettingsDialog(const AppSettings &settings, TimerController *controller, QWidget *parent) :
-    QDialog(parent), base_(settings), controller_(controller)
+namespace
 {
-    setWindowTitle(tr("Settings"));
-    auto *layout = new QVBoxLayout(this);
+    // A section title between the form's rows (Beeps, Timer, Output).
+    QLabel *section(const QString &text)
+    {
+        auto *l = new QLabel(text);
+        QFont f = l->font();
+        f.setBold(true);
+        l->setFont(f);
+        l->setContentsMargins(0, 6, 0, 0);
+        return l;
+    }
+}
 
-    auto *beepBox = new QGroupBox(tr("Beeps"));
-    auto *beepForm = new QFormLayout(beepBox);
+SettingsDialog::SettingsDialog(const AppSettings &settings, TimerController *controller, QWidget *parent) :
+    PokePlus::SettingsDialog(settings.theme, QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), parent),
+    base_(settings),
+    controller_(controller)
+{
     count_ = new QSpinBox;
     count_->setRange(1, 20);
     count_->setValue(settings.beepCount);
@@ -97,16 +107,23 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, TimerController *con
     cues->addWidget(audio_);
     cues->addWidget(visual_);
     cues->addStretch();
+    auto *cuesRow = new QWidget;
+    cuesRow->setLayout(cues);
+    cues->setContentsMargins(0, 0, 0, 0);
     auto *test = new QPushButton(tr("Test"));
-    beepForm->addRow(tr("Beeps per target"), count_);
-    beepForm->addRow(tr("Interval"), interval_);
-    beepForm->addRow(tr("Sound"), sound_);
-    beepForm->addRow(tr("Cues"), cues);
-    beepForm->addRow(QString(), test);
-    layout->addWidget(beepBox);
+    auto *testRow = new QHBoxLayout;
+    testRow->setContentsMargins(0, 0, 0, 0);
+    testRow->addWidget(test);
+    testRow->addStretch();
+    auto *testWidget = new QWidget;
+    testWidget->setLayout(testRow);
+    addRow(section(tr("Beeps")));
+    addRow(tr("Beeps per target"), count_);
+    addRow(tr("Interval"), interval_);
+    addRow(tr("Sound"), sound_);
+    addRow(tr("Cues"), cuesRow);
+    addRow(QString(), testWidget);
 
-    auto *timerBox = new QGroupBox(tr("Timer"));
-    auto *timerForm = new QFormLayout(timerBox);
     precision_ = new QCheckBox(tr("Precision calibration (Gen 5 calibrations in ms instead of delays)"));
     precision_->setChecked(settings.precisionCalibration);
     minimumLength_ = new QSpinBox;
@@ -116,9 +133,7 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, TimerController *con
     minimumLength_->setToolTip(tr("Gen 4/5: a first phase shorter than this gets a minute added, as in EonTimer."));
     preTimer_ = new QCheckBox(tr("Pre-timer"));
     preTimer_->setChecked(settings.preTimer);
-    preTimer_->setToolTip(tr("A countdown before every timer (all but XY TID): press Start, then reset or confirm the clock "
-                             "on its last beep. Unchecked: press Start at the moment you reset. Targets and calibrations "
-                             "count from the reset either way."));
+    preTimer_->setToolTip(tr("A countdown before every timer but XY TID: reset or confirm the clock on its last beep."));
     preTimerMs_ = new QSpinBox;
     preTimerMs_->setRange(1, 600000);
     preTimerMs_->setSuffix(tr(" ms"));
@@ -127,16 +142,20 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, TimerController *con
     preTimerMs_->setToolTip(preTimer_->toolTip());
     connect(preTimer_, &QCheckBox::toggled, preTimerMs_, &QWidget::setEnabled);
     auto *preTimerRow = new QHBoxLayout;
+    preTimerRow->setContentsMargins(0, 0, 0, 0);
     preTimerRow->addWidget(preTimer_);
     preTimerRow->addWidget(preTimerMs_);
     preTimerRow->addStretch();
-    timerForm->addRow(QString(), preTimerRow);
-    timerForm->addRow(QString(), precision_);
-    timerForm->addRow(tr("Minimum length"), minimumLength_);
-    layout->addWidget(timerBox);
+    // Off or on, and what each means: the guide's pre-timer section.
+    preTimerRow->addWidget(
+        PokePlus::guideLink(QStringLiteral("https://vict0rious7.github.io/pokeguideplus/timers-and-calibration/#pre-timer")));
+    auto *preTimerWidget = new QWidget;
+    preTimerWidget->setLayout(preTimerRow);
+    addRow(section(tr("Timer")));
+    addRow(QString(), preTimerWidget);
+    addRow(QString(), precision_);
+    addRow(tr("Minimum length"), minimumLength_);
 
-    auto *outputBox = new QGroupBox(tr("Output and appearance"));
-    auto *outputForm = new QFormLayout(outputBox);
     output_ = new QComboBox;
     output_->addItem(tr("System default"), QString());
     for (const auto &d : AudioEngine::outputs())
@@ -150,19 +169,9 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, TimerController *con
         oi = output_->count() - 1;
     }
     output_->setCurrentIndex(std::max(0, oi));
-    theme_ = new QComboBox;
-    theme_->addItem(tr("Automatic"), QStringLiteral("auto"));
-    theme_->addItem(tr("Dark"), QStringLiteral("dark"));
-    theme_->addItem(tr("Light"), QStringLiteral("light"));
-    theme_->setCurrentIndex(std::max(0, theme_->findData(settings.theme)));
-    outputForm->addRow(tr("Output"), output_);
-    outputForm->addRow(tr("Theme"), theme_);
-    layout->addWidget(outputBox);
+    addRow(section(tr("Output")));
+    addRow(tr("Output"), output_);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    layout->addWidget(buttons);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(test, &QPushButton::clicked, this, [this] {
         if (controller_)
         {
@@ -186,6 +195,6 @@ AppSettings SettingsDialog::settings() const
     a.preTimer = preTimer_->isChecked();
     a.preTimerMs = preTimerMs_->value();
     a.output = output_->currentData().toString();
-    a.theme = theme_->currentData().toString();
+    a.theme = theme();
     return a;
 }

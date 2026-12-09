@@ -14,6 +14,8 @@ target_include_directories(PokeTimerPlusIncludes INTERFACE ${CMAKE_CURRENT_SOURC
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets)
 qt_standard_project_setup()
 
+# The Poke*Plus look (palette, frame, components): git submodule, pinned.
+add_subdirectory(External/PokePlusUi)
 add_subdirectory(Core)
 if (TEST)
     enable_testing()

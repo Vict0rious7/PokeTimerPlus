@@ -37,4 +37,4 @@ qt_add_resources(PokeTimerPlusForm icons
 )
 
 target_include_directories(PokeTimerPlusForm PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(PokeTimerPlusForm PUBLIC PokeTimerPlusCore Qt6::Widgets Qt6::Network)
+target_link_libraries(PokeTimerPlusForm PUBLIC PokeTimerPlusCore PokePlusUi Qt6::Widgets Qt6::Network)

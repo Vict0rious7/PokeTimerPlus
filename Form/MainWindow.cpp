@@ -13,6 +13,7 @@
 #include <Core/Timer/FrameRate.hpp>
 #include <Core/Timer/Schedule.hpp>
 #include <Core/Util/Clock.hpp>
+#include <PokePlusUi/PokePlusUi.hpp>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -31,8 +32,6 @@
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStandardPaths>
-#include <QStatusBar>
-#include <QStyleHints>
 #include <QTabBar>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -41,22 +40,64 @@
 
 namespace
 {
-    void applyTheme(const QString &theme)
+    const QString GUIDES = QStringLiteral("https://vict0rious7.github.io/pokeguideplus/");
+
+    // The header's grey line (what the page does) and its Guide ↗ (URLs listed in the site's src/app-links.txt).
+    struct PageText
     {
-        // Same choice as PokeFinder (auto / dark / light on the Fusion style).
-        auto *hints = QGuiApplication::styleHints();
-        if (theme == QLatin1String("dark"))
+        QString subtitle;
+        QString guide; // relative to GUIDES; empty = no link
+    };
+
+    PageText pageText(const RngType &t)
+    {
+        if (t.id == "e-egg")
         {
-            hints->setColorScheme(Qt::ColorScheme::Dark);
+            return { QObject::tr("Held and Pickup, each with its own target and calibration."),
+                     QStringLiteral("emerald/shiny-egg-breeding/") };
         }
-        else if (theme == QLatin1String("light"))
+        if (t.id == "rs-egg")
         {
-            hints->setColorScheme(Qt::ColorScheme::Light);
+            return { QObject::tr("Held and Pickup, each with its own target and calibration."), QStringLiteral("rs/shiny-egg-breeding/") };
         }
-        else
+        if (t.id == "frlg-egg")
         {
-            hints->unsetColorScheme();
+            return { QObject::tr("Held and Pickup, each a seed time plus advances."), QStringLiteral("frlg/shiny-egg-breeding/") };
         }
+        if (t.id == "crystal-vc-celebi")
+        {
+            return { QObject::tr("Phases from PokeFinderPlus; start on the VC Reset confirm."),
+                     QStringLiteral("crystal-vc/shiny-celebi/") };
+        }
+        switch (t.timer)
+        {
+        case TimerTemplate::Gen3Frames:
+            return { QObject::tr("Counts down from the reset to your target frame."), QStringLiteral("timers-and-calibration/#fields") };
+        case TimerTemplate::SeedAdvances:
+            return { QObject::tr("Seed time, then advances to your target, from PokeFinderPlus."),
+                     QStringLiteral("timers-and-calibration/#fields") };
+        case TimerTemplate::Gen4Delay:
+            return { QObject::tr("Target delay and second, as in EonTimer."), QStringLiteral("timers-and-calibration/#fields") };
+        case TimerTemplate::Gen5:
+            return { QObject::tr("Delay, second or advances, by mode."), QStringLiteral("timers-and-calibration/#fields") };
+        case TimerTemplate::XYTid:
+            return { QObject::tr("Trainer ID and Secret ID from the opening blinks, fed by PokeFinderPlus."), QString() };
+        case TimerTemplate::Custom:
+            break;
+        }
+        return { QObject::tr("Your own phases in ms or advances, or targets added while it runs."),
+                 QStringLiteral("timers-and-calibration/") };
+    }
+
+    // "One. Two. Three." -> { "One.", "Two. Three." }
+    std::pair<QString, QString> firstSentence(const QString &text)
+    {
+        const qsizetype end = text.indexOf(QLatin1String(". "));
+        if (end < 0)
+        {
+            return { text, QString() };
+        }
+        return { text.left(end + 1), text.mid(end + 2) };
     }
 
     QString number(double v)
@@ -74,7 +115,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), controller_(new T
 {
     setWindowTitle(QStringLiteral("PokeTimerPlus %1").arg(QStringLiteral(POKETIMERPLUS_VERSION)));
     settings_ = AppSettings::load();
-    applyTheme(settings_.theme);
+    PokePlus::applyTheme(settings_.theme); // the Poke*Plus look: Fusion, Ember palette
 
     std::string error;
     store_ = CalibrationFile::load(storePath().toStdString(), &error);
@@ -91,11 +132,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), controller_(new T
     QString openError;
     if (!controller_->openOutput(settings_.output, &openError) && !openError.isEmpty())
     {
-        statusBar()->showMessage(tr("Audio: %1").arg(openError), 10000);
+        showMessage(tr("Audio: %1").arg(openError), 10000);
     }
     applySettings();
     connect(controller_, &TimerController::outputChanged, this, &MainWindow::outputChanged);
-    connect(controller_, &TimerController::outputProblem, this, [this](const QString &t) { statusBar()->showMessage(t, 10000); });
+    connect(controller_, &TimerController::outputProblem, this, [this](const QString &t) { showMessage(t, 10000); });
     connect(controller_, &TimerController::progress, this, [this](int phase, double remaining, double next, double) {
         display_->showProgress(phase - (runPreTimer_ ? 1 : 0), remaining, next); // pre-timer shows as phase -1
     });
@@ -112,8 +153,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), controller_(new T
     QSettings s;
     restoreGeometry(s.value("geometry").toByteArray());
     const int consoleIndex = std::clamp(s.value("console", 0).toInt(), 0, int(RngTypes::consoles().size()) - 1);
-    consoles_->setCurrentIndex(consoleIndex);
-    selectConsole(consoleIndex);
+    frame_->setCurrentIndex(consoleIndex);
+    showConsole(consoleIndex);
     outputChanged();
     listen();
 }
@@ -122,9 +163,14 @@ MainWindow::~MainWindow() = default;
 
 void MainWindow::buildUi()
 {
-    auto *settingsAction
-        = menuBar()->addMenu(tr("&File"))->addAction(tr("Settings…"), QKeySequence::Preferences, this, &MainWindow::openSettings);
-    settingsAction->setMenuRole(QAction::PreferencesRole);
+    frame_ = new PokePlus::Frame;
+    frame_->setIcon(QApplication::windowIcon());
+    // Settings: the status bar button, and ⌘, (Ctrl+, elsewhere) on the window, also in the File menu (the macOS app menu).
+    QAction *settingsAction = frame_->settingsAction();
+    frame_->removeAction(settingsAction);
+    addAction(settingsAction);
+    menuBar()->addMenu(tr("&File"))->addAction(settingsAction);
+    connect(frame_, &PokePlus::Frame::settingsRequested, this, &MainWindow::openSettings);
     auto *about = menuBar()->addMenu(tr("&Help"))->addAction(tr("About PokeTimerPlus"));
     about->setMenuRole(QAction::AboutRole);
     connect(about, &QAction::triggered, this, [this] {
@@ -138,20 +184,19 @@ void MainWindow::buildUi()
                                .arg(QStringLiteral(POKETIMERPLUS_VERSION)));
     });
 
-    auto *central = new QWidget(this);
-    auto *root = new QVBoxLayout(central);
-
-    consoles_ = new QTabBar;
-    consoles_->setExpanding(false);
-    consoles_->setDocumentMode(true);
+    // One page per console tab; the three columns move into the selected one (showConsole).
+    columns_ = new QWidget;
+    auto *main = new QHBoxLayout(columns_);
+    main->setContentsMargins(12, 10, 12, 10);
     for (const auto &c : RngTypes::consoles())
     {
-        consoles_->addTab(QString::fromStdString(c.name));
+        auto *page = new QWidget;
+        auto *pageLayout = new QVBoxLayout(page);
+        pageLayout->setContentsMargins(0, 0, 0, 0);
+        consolePages_.append(page);
+        frame_->addPage(page, QString::fromStdString(c.name), QString());
     }
-    root->addWidget(consoles_);
-
-    auto *main = new QHBoxLayout;
-    root->addLayout(main, 1);
+    consolePages_.front()->layout()->addWidget(columns_);
 
     // Left: played on + RNG types
     auto *left = new QVBoxLayout;
@@ -179,19 +224,14 @@ void MainWindow::buildUi()
     main->addWidget(leftWidget);
 
     // Middle: the type's fields
+    // (its title is the frame's header)
     auto *middle = new QVBoxLayout;
-    title_ = new QLabel;
-    QFont f = title_->font();
-    f.setPointSizeF(f.pointSizeF() * 1.3);
-    f.setBold(true);
-    title_->setFont(f);
-    middle->addWidget(title_);
     stack_ = new QStackedWidget;
     middle->addWidget(stack_, 1);
-    note_ = new QLabel;
-    note_->setWordWrap(true);
-    note_->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
+    note_ = PokePlus::note(QString());
     middle->addWidget(note_);
+    noteDetails_ = new PokePlus::Details;
+    middle->addWidget(noteDetails_);
     auto *saveRow = new QHBoxLayout;
     saveButton_ = new QPushButton(tr("Save to profile"));
     saveButton_->setToolTip(tr("Keep this calibration: it pre-fills the field next time you pick this RNG."));
@@ -211,8 +251,7 @@ void MainWindow::buildUi()
     auto *buttons = new QHBoxLayout;
     updateButton_ = new QPushButton(tr("Update"));
     updateButton_->setToolTip(tr("Enter what you hit in the \"Hit\" fields, then Update: the calibration is corrected."));
-    startButton_ = new QPushButton(tr("Start"));
-    startButton_->setDefault(true);
+    startButton_ = new PokePlus::PrimaryButton(tr("Start"));
     startButton_->setMinimumWidth(130);
     startButton_->setToolTip(tr("Space"));
     buttons->addWidget(updateButton_);
@@ -220,10 +259,18 @@ void MainWindow::buildUi()
     right->addLayout(buttons);
     main->addLayout(right, 3);
 
+    // Status bar: messages on the left (showMessage), "Output: … · fps" at the right, then Settings….
     outputLabel_ = new QLabel;
-    statusBar()->addPermanentWidget(outputLabel_);
+    QFont statusFont = outputLabel_->font();
+    statusFont.setPointSizeF(statusFont.pointSizeF() * 0.92);
+    outputLabel_->setFont(statusFont);
+    frame_->addStatusWidget(outputLabel_);
+    messageTimer_ = new QTimer(this);
+    messageTimer_->setSingleShot(true);
+    connect(messageTimer_, &QTimer::timeout, this, [this] { frame_->setStatus(QString()); });
 
-    connect(consoles_, &QTabBar::currentChanged, this, &MainWindow::selectConsole);
+    connect(frame_, &PokePlus::Frame::currentChanged, this, &MainWindow::showConsole);
+    connect(PokePlus::themeNotifier(), &PokePlus::ThemeNotifier::changed, this, &MainWindow::restyle);
     connect(types_, &QListWidget::currentRowChanged, this, [this](int row) {
         if (row >= 0)
         {
@@ -240,8 +287,31 @@ void MainWindow::buildUi()
     auto *ctrlReturn = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return), this);
     connect(ctrlReturn, &QShortcut::activated, this, &MainWindow::startStop);
 
-    setCentralWidget(central);
-    resize(1080, 560);
+    setCentralWidget(frame_);
+    restyle();
+    resize(1080, 640);
+}
+
+void MainWindow::showConsole(int index)
+{
+    if (index < 0 || index >= consolePages_.size())
+    {
+        return;
+    }
+    consolePages_[index]->layout()->addWidget(columns_);
+    selectConsole(index);
+}
+
+void MainWindow::showMessage(const QString &text, int ms)
+{
+    frame_->setStatus(text);
+    messageTimer_->start(ms);
+}
+
+void MainWindow::restyle()
+{
+    PokePlus::setSheet(outputLabel_, QStringLiteral("color: %1;").arg(PokePlus::hex(PokePlus::Palette::current().muted)));
+    updateSaveState(); // "Changed since saved." in the warn colour of the theme
 }
 
 const Console &MainWindow::console() const
@@ -343,7 +413,7 @@ TimerPanel *MainWindow::panelFor(const RngType &type)
     {
         xy->setCountdown(settings_.beepCount, settings_.beepIntervalMs);
         connect(xy, &XYTidPanel::beepsChanged, controller_, &TimerController::setExternalBeeps);
-        connect(xy, &XYTidPanel::message, this, [this](const QString &text) { statusBar()->showMessage(text, 10000); });
+        connect(xy, &XYTidPanel::message, this, [this](const QString &text) { showMessage(text, 10000); });
         connect(xy, &XYTidPanel::countdown, this, [this](double remaining, const QString &label) {
             display_->showLabelled(label, remaining, std::numeric_limits<double>::quiet_NaN());
         });
@@ -357,7 +427,7 @@ TimerPanel *MainWindow::panelFor(const RngType &type)
             }
             if (!controller_->addTarget(custom->resolveTarget(calibrator(), value, frames)))
             {
-                statusBar()->showMessage(tr("That target has already passed."), 4000);
+                showMessage(tr("That target has already passed."), 4000);
             }
             custom->showTargets(controller_->targets(), calibrator());
         });
@@ -406,7 +476,9 @@ void MainWindow::selectType(const std::string &id)
     QSettings().setValue(QStringLiteral("type/%1").arg(QString::fromStdString(t->console)), QString::fromStdString(id));
     stack_->setCurrentWidget(panelFor(*t));
     hwBox_->setVisible(t->frameRate.empty()); // a fixed frame rate (Crystal VC Celebi) doesn't depend on the console
-    title_->setText(QString::fromStdString(t->name));
+    const PageText text = pageText(*t);
+    frame_->setPageHeader(consoleIndex_, QString::fromStdString(t->name), text.subtitle);
+    frame_->setPageGuide(consoleIndex_, text.guide.isEmpty() ? QString() : GUIDES + text.guide);
     updateNote();
     updateSaveState();
     updatePreview();
@@ -442,7 +514,7 @@ std::string MainWindow::currentKey() const
     TimerPanel *p = panel();
     if (!t || !p)
     {
-        return {};
+        return { };
     }
     return RngTypes::calibrationKey(*t, t->sections[size_t(p->currentSection())]);
 }
@@ -452,8 +524,22 @@ void MainWindow::updateNote()
     const RngType *t = type();
     TimerPanel *p = panel();
     const std::string note = t && p ? t->sections[size_t(p->currentSection())].note : std::string();
-    note_->setText(QString::fromStdString(note));
-    note_->setVisible(!note.empty());
+    // One help line: a one-sentence note as is, a longer one as its first sentence with the rest behind Details.
+    const auto [first, rest] = firstSentence(QString::fromStdString(note));
+    note_->setText(first);
+    note_->setVisible(!note.empty() && rest.isEmpty());
+    noteDetails_->setVisible(!rest.isEmpty());
+    if (!rest.isEmpty())
+    {
+        noteDetails_->setStatus(first);
+        QLayoutItem *old;
+        while ((old = noteDetails_->body()->takeAt(0)))
+        {
+            delete old->widget();
+            delete old;
+        }
+        noteDetails_->body()->addWidget(PokePlus::note(rest));
+    }
 }
 
 void MainWindow::updateSaveState()
@@ -489,7 +575,7 @@ void MainWindow::updateSaveState()
     }
     else
     {
-        saveState_->setText(tr("<span style='color:#d08000'>Changed since saved.</span>"));
+        saveState_->setText(tr("<span style='color:%1'>Changed since saved.</span>").arg(PokePlus::warnColor().name()));
     }
 }
 
@@ -516,7 +602,7 @@ void MainWindow::saveCalibration()
             parts << QStringLiteral("%1 %2").arg(QString::fromStdString(name), number(value));
         }
     }
-    statusBar()->showMessage(tr("Saved: %1").arg(parts.join(QStringLiteral(", "))), 5000);
+    showMessage(tr("Saved: %1").arg(parts.join(QStringLiteral(", "))), 5000);
 }
 
 void MainWindow::saveStore()
@@ -524,7 +610,7 @@ void MainWindow::saveStore()
     std::string error;
     if (!CalibrationFile::save(storePath().toStdString(), store_, &error))
     {
-        statusBar()->showMessage(tr("Could not save: %1").arg(QString::fromStdString(error)), 10000);
+        showMessage(tr("Could not save: %1").arg(QString::fromStdString(error)), 10000);
     }
 }
 
@@ -567,7 +653,7 @@ void MainWindow::spacePressed()
 void MainWindow::setRunningUi(bool running)
 {
     startButton_->setText(running ? tr("Stop") : tr("Start"));
-    consoles_->setEnabled(!running);
+    frame_->tabBar()->setEnabled(!running);
     types_->setEnabled(!running);
     hardware_->setEnabled(!running);
     customFps_->setEnabled(!running);
@@ -599,7 +685,7 @@ void MainWindow::startStop()
     {
         if (!xy->hasHandoff())
         {
-            statusBar()->showMessage(tr("Fill in the state and the first tap."), 6000);
+            showMessage(tr("Fill in the state and the first tap."), 6000);
             return;
         }
         controller_->startExternal();
@@ -622,7 +708,7 @@ void MainWindow::startStop()
         const auto phases = p->current()->phases(calibrator());
         if (phases.empty())
         {
-            statusBar()->showMessage(tr("Enter the targets first."), 4000);
+            showMessage(tr("Enter the targets first."), 4000);
             return;
         }
         runPreTimer_ = preTimerMs() > 0;
@@ -636,8 +722,7 @@ void MainWindow::finished()
     setRunningUi(false);
     if (controller_->slipCount() > 0)
     {
-        statusBar()->showMessage(
-            tr("The audio output stalled %n time(s); the beeps were put back on time.", nullptr, controller_->slipCount()), 8000);
+        showMessage(tr("The audio output stalled %n time(s); the beeps were put back on time.", nullptr, controller_->slipCount()), 8000);
     }
     QTimer::singleShot(800, this, &MainWindow::updatePreview);
 }
@@ -647,11 +732,11 @@ void MainWindow::calibrate()
     TimerPanel *p = panel();
     if (p && p->current()->calibrate(calibrator()))
     {
-        statusBar()->showMessage(tr("Calibration updated. \"Save to profile\" keeps it for next time."), 5000);
+        showMessage(tr("Calibration updated. \"Save to profile\" keeps it for next time."), 5000);
     }
     else
     {
-        statusBar()->showMessage(tr("Enter what you hit first."), 4000);
+        showMessage(tr("Enter what you hit first."), 4000);
     }
 }
 
@@ -665,7 +750,7 @@ void MainWindow::setTarget()
     }
     if (!controller_->setPhase(runPreTimer_ ? 1 : 0, gen3->targetPhase(calibrator())))
     {
-        statusBar()->showMessage(tr("That target has already passed."), 5000);
+        showMessage(tr("That target has already passed."), 5000);
     }
 }
 
@@ -693,13 +778,13 @@ void MainWindow::openSettings()
         const bool outputChangedByUser = next.output != settings_.output;
         settings_ = next;
         settings_.save();
-        applyTheme(settings_.theme);
+        PokePlus::applyTheme(settings_.theme);
         if (outputChangedByUser)
         {
             QString error;
             if (!controller_->openOutput(settings_.output, &error) && !error.isEmpty())
             {
-                statusBar()->showMessage(tr("Audio: %1").arg(error), 10000);
+                showMessage(tr("Audio: %1").arg(error), 10000);
             }
             outputChanged();
         }
@@ -767,7 +852,7 @@ QByteArray MainWindow::receiveHandoff(const QByteArray &line)
     {
         if (list[size_t(i)].id == "3ds")
         {
-            consoles_->setCurrentIndex(i); // selects the console's last type
+            frame_->setCurrentIndex(i); // selects the console's last type
         }
     }
     for (int row = 0; row < types_->count(); row++)
@@ -846,7 +931,7 @@ QByteArray MainWindow::receiveCelebi(const QByteArray &line)
     {
         if (list[size_t(i)].id == "3ds")
         {
-            consoles_->setCurrentIndex(i);
+            frame_->setCurrentIndex(i);
         }
     }
     for (int row = 0; row < types_->count(); row++)
@@ -870,10 +955,10 @@ QByteArray MainWindow::receiveCelebi(const QByteArray &line)
     custom->setLayout(phases);
     updatePreview();
     updateSaveState();
-    statusBar()->showMessage(tr("Crystal VC Celebi: %1 phases from PokeFinderPlus (%2). Start on the VC Reset confirm.")
-                                 .arg(frames.size())
-                                 .arg(QString::fromLatin1(plan)),
-                             15000);
+    showMessage(tr("Crystal VC Celebi: %1 phases from PokeFinderPlus (%2). Start on the VC Reset confirm.")
+                    .arg(frames.size())
+                    .arg(QString::fromLatin1(plan)),
+                15000);
     if (show)
     {
         raise();

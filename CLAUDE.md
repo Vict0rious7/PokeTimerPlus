@@ -19,6 +19,10 @@ merging: `Pokemon/Docs/MAP.md`, "If you change… check…". After merging: the 
 
 ## UI and releases
 
-- UI: the suite notes in `Pokemon/CLAUDE.md` ("Visual design").
+- UI: the Poke*Plus look comes from the PokePlusUi submodule (`External/PokePlusUi`, pinned; spec
+  `Pokemon/Docs/Design/DESIGN-SPEC.md`). Use its `Frame`, `PrimaryButton`, `Details`, `note`, `guideLink`… and
+  `Palette::current()` / `warnColor()`; no colours fixed in `Form/`. Something generic goes into PokePlusUi (push only on
+  Victor's word), then the pin moves here. Every Guide ↗ URL is listed in the site's `src/app-links.txt`. A UI change
+  never touches `Core/`, `TimerController`, `TimerDisplay`'s digits or the socket messages.
 - Release: `README.md` (set `VERSION`, push, tag `vX.Y.Z`; CI publishes). Tag and push only on Victor's word.
   Release together with PokeFinderPlus when the message between them changed.

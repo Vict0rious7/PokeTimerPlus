@@ -17,7 +17,6 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("PokeTimerPlus"));
     app.setOrganizationName(QStringLiteral("PokeTimerPlus"));
-    app.setStyle(QStringLiteral("fusion")); // PokeFinderPlus look
 
     // Window / taskbar icon (the .app and .exe icons are set in CMakeLists.txt).
     QIcon icon;

@@ -1,14 +1,14 @@
 /*
  * This file is part of PokeTimerPlus
- * App settings: beeps, timer options, output, appearance (QSettings). Calibrations live elsewhere
- * (CalibrationStore, "Save to profile").
+ * App settings: theme, beeps, timer options, output (QSettings), on the Poke*Plus Settings dialog (Theme first, Open
+ * data folder last). Calibrations live elsewhere (CalibrationStore, "Save to profile").
  */
 
 #ifndef SETTINGSDIALOG_HPP
 #define SETTINGSDIALOG_HPP
 
 #include <Core/Audio/Wav.hpp>
-#include <QDialog>
+#include <PokePlusUi/SettingsDialog.hpp>
 
 class QCheckBox;
 class QComboBox;
@@ -37,7 +37,7 @@ struct AppSettings
     void save() const;
 };
 
-class SettingsDialog : public QDialog
+class SettingsDialog : public PokePlus::SettingsDialog
 {
     Q_OBJECT
 public:
@@ -48,7 +48,7 @@ private:
     AppSettings base_;
     TimerController *controller_;
     QSpinBox *count_, *interval_, *minimumLength_, *preTimerMs_;
-    QComboBox *sound_, *output_, *theme_;
+    QComboBox *sound_, *output_;
     QCheckBox *audio_, *visual_, *precision_, *preTimer_;
 };
 

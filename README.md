@@ -2,7 +2,7 @@
 
 # PokeTimerPlus
 
-**An all-in-one RNG timer for Pokémon on real hardware: [EonTimer](https://github.com/DasAmpharos/EonTimer)'s timers and calibration, [FlowTimer](https://github.com/stringflow/FlowTimer)'s flowing targets, and beeps that land when they should.** Made by Vict0rious7, with the look of [PokeFinderPlus](https://github.com/Vict0rious7/PokeFinderPlus). Work in progress; report bugs in [the issues](https://github.com/Vict0rious7/PokeTimerPlus/issues).
+**An all-in-one RNG timer for Pokémon on real hardware: [EonTimer](https://github.com/DasAmpharos/EonTimer)'s timers and calibration, [FlowTimer](https://github.com/stringflow/FlowTimer)'s flowing targets, and beeps that land when they should.** Made by Vict0rious7, with the look of the Poke*Plus apps ([PokeFinderPlus](https://github.com/Vict0rious7/PokeFinderPlus), [PokeGiftPlus](https://github.com/Vict0rious7/PokeGiftPlus)). Work in progress; report bugs in [the issues](https://github.com/Vict0rious7/PokeTimerPlus/issues).
 
 **Guides:** [PokeGuidePlus](https://vict0rious7.github.io/pokeguideplus/) has step-by-step RNG guides for retail consoles, written for PokeTimerPlus and PokeFinderPlus. Start with [Timers and calibration](https://vict0rious7.github.io/pokeguideplus/timers-and-calibration/) (set up the timer, read a miss, correct it), then pick your game: [Ruby and Sapphire](https://vict0rious7.github.io/pokeguideplus/rs/), [FireRed and LeafGreen](https://vict0rious7.github.io/pokeguideplus/frlg/), [Emerald](https://vict0rious7.github.io/pokeguideplus/emerald/), [Diamond, Pearl and Platinum](https://vict0rious7.github.io/pokeguideplus/dppt/), [HeartGold and SoulSilver](https://vict0rious7.github.io/pokeguideplus/hgss/), [Black, White, Black 2 and White 2](https://vict0rious7.github.io/pokeguideplus/bw/), [Crystal on the 3DS Virtual Console](https://vict0rious7.github.io/pokeguideplus/crystal-vc/).
 
@@ -33,7 +33,7 @@
 **Comfort**
 - Beep count, interval and sound, and an optional screen flash on each beep.
 - **Pre-timer** (Settings, off by default): a countdown before every timer except XY TID. Press Start, then reset (or confirm the clock) on its last beep. With it off, press Start at the moment you reset. Targets and saved calibrations count from the reset either way.
-- PokeFinderPlus look (Fusion, Auto / Dark / Light).
+- The Poke*Plus look ([PokePlusUi](https://github.com/Vict0rious7/PokePlusUi): Ember palette, Automatic / Dark / Light). The header shows the RNG you picked, one line on what it does and a **Guide ↗** link to its PokeGuidePlus page; **Settings…** sits at the right of the status bar (also ⌘, on a Mac, Ctrl+, elsewhere).
 - Decimals always use a dot, whatever the system region.
 
 ## Download
@@ -57,6 +57,8 @@ With [Homebrew](https://brew.sh) installed, from this folder:
 
 To publish a release: set `VERSION` in `CMakeLists.txt`, push, then push a tag `vX.Y.Z` with the same number (`vX.Y.Z-beta.1` makes a pre-release). CI builds Windows and macOS, starts the packaged Windows app once to check the zip, and attaches both zips to the release.
 
+PokePlusUi is a git submodule: clone with `git clone --recursive`, or run `git submodule update --init` in a clone you already have.
+
 Windows and Linux: Qt 6.8 or newer, CMake and Ninja, then `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release` and `cmake --build build` (the CI workflow in `.github/workflows/ci.yaml` does exactly this on all three systems).
 
 Saved calibrations: `~/Library/Application Support/PokeTimerPlus/PokeTimerPlus/calibrations.json` on macOS, `%APPDATA%\PokeTimerPlus\PokeTimerPlus\calibrations.json` on Windows.
@@ -69,7 +71,8 @@ Saved calibrations: `~/Library/Application Support/PokeTimerPlus/PokeTimerPlus/c
   - `Gen6/XYTid`: XY TID blink timeline (identical copy of PokeFinderPlus' file).
   - `Timer/RngTypes`: the RNG types per console tab (GB/GBA, DS, 3DS, Switch) and the frame rates each console offers.
   - `Profile/`: saved calibrations ("Save to profile"), one per RNG type / egg section, JSON.
-- `Form/`: the window (Qt Widgets, Fusion, like PokeFinderPlus): console tabs, RNG list, one panel per timer template, timer; EonTimer's beep sounds.
+- `Form/`: the window (Qt Widgets, on [PokePlusUi](https://github.com/Vict0rious7/PokePlusUi): the Poke*Plus frame and Ember palette): console tabs, RNG list, one panel per timer template, timer; EonTimer's beep sounds.
+- `External/PokePlusUi`: the shared Poke*Plus look (git submodule, pinned).
 - `Test/`: Qt Test suite. `Resources/eontimer_golden.json` = what EonTimer itself returns on 3,420 cases (made by `Tools/eontimer_golden.py`).
 - `Phase0-BeepLab/`: the Phase 0 measurement tool (separate CMake project, see its README). Its Listen mode can time PokeTimerPlus too.
 - `LICENSES/`: third-party notices (EonTimer MIT; miniaudio's licence is in `Core/External/miniaudio`).
