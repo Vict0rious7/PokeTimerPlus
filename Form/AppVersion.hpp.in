@@ -1,4 +1,6 @@
 #ifndef APPVERSION_HPP
 #define APPVERSION_HPP
-#define POKETIMERPLUS_VERSION "@PROJECT_VERSION@"
+// CMAKE_PROJECT_VERSION, not PROJECT_VERSION: Form/CMakeLists.txt calls project() again, which empties PROJECT_VERSION.
+#define POKETIMERPLUS_VERSION "@CMAKE_PROJECT_VERSION@"
+static_assert(sizeof(POKETIMERPLUS_VERSION) > 1, "PokeTimerPlus version is empty: check AppVersion.hpp.in");
 #endif
