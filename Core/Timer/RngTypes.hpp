@@ -37,6 +37,7 @@ struct RngType
     TimerTemplate timer;
     std::string calibrationKey; // where the calibration is saved; per section: key + "/" + section id
     std::vector<RngSection> sections; // at least one
+    std::string frameRate = {}; // FrameRates id used whatever "Played on" says (empty: the console's Played on)
 };
 
 struct Console

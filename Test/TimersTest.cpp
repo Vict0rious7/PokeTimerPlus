@@ -9,6 +9,7 @@
 
 #include <Core/Timer/Calibrator.hpp>
 #include <Core/Timer/FrameRate.hpp>
+#include <Core/Timer/RngTypes.hpp>
 #include <Core/Timer/Timers.hpp>
 #include <QTest>
 #include <cmath>
@@ -102,6 +103,24 @@ void TimersTest::frameRates()
     QCOMPARE(FrameRates::fps("nds-slot2", 0), 59.6555);
     QCOMPARE(FrameRates::fps("custom", 61.5), 61.5);
     QCOMPARE(FrameRates::fps("unknown-id", 42.0), 42.0);
+    // Crystal VC Celebi: fixed GBC VC rate whatever the 3DS "Played on"; phases from PokeFinderPlus come as frames and give the
+    // same ms as the 0.2.0 conversion (frames * 1000 / 59.8312, rounded), calibration on the first phase
+    QCOMPARE(FrameRates::fps("gbc-vc", 0), 59.8312);
+    const RngType *celebi = RngTypes::find("crystal-vc-celebi");
+    QVERIFY(celebi);
+    QCOMPARE(celebi->frameRate, std::string("gbc-vc"));
+    Calibrator vc(FrameRates::fps(celebi->frameRate, 0));
+    const std::vector<int> frames { 384, 280, 517, 124, 628, 407, 535, 116, 309, 2032 };
+    std::vector<CustomPhase> phases;
+    for (size_t i = 0; i < frames.size(); i++)
+    {
+        phases.push_back({ CustomUnit::Advances, frames[i], i == 0 ? 1516.0 : 0.0 });
+    }
+    auto ms = Timers::customPhases(vc, phases);
+    for (size_t i = 0; i < frames.size(); i++)
+    {
+        QCOMPARE(ms[i], double(std::lround(frames[i] * 1000.0 / 59.8312)) + (i == 0 ? 1516.0 : 0.0));
+    }
 }
 
 void TimersTest::eonTimerGolden()

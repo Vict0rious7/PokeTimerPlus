@@ -19,6 +19,8 @@ namespace FrameRates
             { "open-agb-firm", "GBA on 3DS (open_agb_firm)", 59.6555, "retailrng: use NDS slot 2", false },
             { "gbi", "Game Boy Interface (GameCube)", 59.7275, "retailrng: identical to a real GBA", false },
             { "3ds", "3DS game (native)", 59.834, "Citra's measured 3DS refresh rate", false },
+            { "gbc-vc", "GBC game on 3DS (Virtual Console)", 59.8312, "Crystal VC emulator's frame rate (PokeFinderPlus Celebi research, retail 2026-11-30)",
+              true },
             { "switch-frlg", "Switch: FireRed / LeafGreen", 119.445, "Mystic Timer constant (2026-07-28), unexplained", false },
             { "ntsc", "GameCube / Wii (NTSC)", 60.0 / 1.001, "NTSC video, 60 / 1.001", false },
             { "pal", "GameCube / Wii (PAL)", 50.0, "PAL video", false },

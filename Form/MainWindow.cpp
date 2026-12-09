@@ -155,7 +155,8 @@ void MainWindow::buildUi()
 
     // Left: played on + RNG types
     auto *left = new QVBoxLayout;
-    auto *hwBox = new QGroupBox(tr("Played on"));
+    hwBox_ = new QGroupBox(tr("Played on"));
+    auto *hwBox = hwBox_;
     auto *hwLayout = new QVBoxLayout(hwBox);
     hardware_ = new QComboBox;
     customFps_ = new QDoubleSpinBox;
@@ -404,6 +405,7 @@ void MainWindow::selectType(const std::string &id)
     typeId_ = id;
     QSettings().setValue(QStringLiteral("type/%1").arg(QString::fromStdString(t->console)), QString::fromStdString(id));
     stack_->setCurrentWidget(panelFor(*t));
+    hwBox_->setVisible(t->frameRate.empty()); // a fixed frame rate (Crystal VC Celebi) doesn't depend on the console
     title_->setText(QString::fromStdString(t->name));
     updateNote();
     updateSaveState();
@@ -424,7 +426,8 @@ void MainWindow::hardwareChanged()
 
 Calibrator MainWindow::calibrator() const
 {
-    const std::string id = hardware_->currentData().toString().toStdString();
+    const RngType *t = type();
+    const std::string id = t && !t->frameRate.empty() ? t->frameRate : hardware_->currentData().toString().toStdString();
     return Calibrator(FrameRates::fps(id, customFps_->value()), settings_.precisionCalibration, settings_.minimumLengthSeconds);
 }
 
@@ -785,13 +788,14 @@ QByteArray MainWindow::receiveHandoff(const QByteArray &line)
     return "OK";
 }
 
-// PokeFinderPlus Gen 2 Celebi: "celebi plan=<name> lang=<xx> calibration=<ms> phases=<f1>,<f2>,..." with phases in GB frames
-// (59.8312 fps, the VC emulator's frame rate). The phases become Custom phases in ms, the calibration on the first one. The
-// timer is not started: the player starts it on the VC Reset confirm.
+// PokeFinderPlus Gen 2 Celebi: "celebi plan=<name> lang=<xx> calibration=<ms> phases=<f1>,<f2>,...[ show=1]" with phases in GB
+// frames. They become Custom phases in advances (the type's fixed frame rate, gbc-vc: 59.8312 fps), the calibration (ms) on the
+// first one. The timer is not started: the player starts it on the VC Reset confirm. The window comes to the front only with
+// show=1 (the player pressed Send); automatic updates stay in the background.
 QByteArray MainWindow::receiveCelebi(const QByteArray &line)
 {
-    constexpr double GBC_VC_FPS = 59.8312;
     std::vector<int> frames;
+    bool show = false;
     int calibration = 0;
     bool calOk = false;
     QByteArray plan;
@@ -819,6 +823,10 @@ QByteArray MainWindow::receiveCelebi(const QByteArray &line)
         else if (k == "calibration")
         {
             calibration = v.toInt(&calOk);
+        }
+        else if (k == "show")
+        {
+            show = v == "1";
         }
         else if (k == "plan")
         {
@@ -857,7 +865,7 @@ QByteArray MainWindow::receiveCelebi(const QByteArray &line)
     std::vector<CustomPhase> phases;
     for (size_t i = 0; i < frames.size(); i++)
     {
-        phases.push_back({ CustomUnit::Milliseconds, int(std::lround(frames[i] * 1000.0 / GBC_VC_FPS)), i == 0 ? double(calibration) : 0.0 });
+        phases.push_back({ CustomUnit::Advances, frames[i], i == 0 ? double(calibration) : 0.0 });
     }
     custom->setLayout(phases);
     updatePreview();
@@ -866,8 +874,11 @@ QByteArray MainWindow::receiveCelebi(const QByteArray &line)
                                  .arg(frames.size())
                                  .arg(QString::fromLatin1(plan)),
                              15000);
-    raise();
-    activateWindow();
+    if (show)
+    {
+        raise();
+        activateWindow();
+    }
     return "OK";
 }
 

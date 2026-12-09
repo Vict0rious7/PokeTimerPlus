@@ -15,6 +15,7 @@
 #include <map>
 
 class QComboBox;
+class QGroupBox;
 class QDoubleSpinBox;
 class QLabel;
 class QListWidget;
@@ -83,6 +84,7 @@ private:
     TimerController *controller_;
     QTabBar *consoles_;
     QComboBox *hardware_;
+    QGroupBox *hwBox_;
     QDoubleSpinBox *customFps_;
     QListWidget *types_;
     QLabel *title_;

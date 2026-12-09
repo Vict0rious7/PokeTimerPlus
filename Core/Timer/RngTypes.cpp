@@ -60,7 +60,8 @@ namespace RngTypes
               "crystal-vc-celebi",
               { { "", "",
                   "Shiny GS Ball Celebi, Pokemon Crystal on the 3DS Virtual Console. Send the phases from PokeFinderPlus (Gen 2 -> "
-                  "Celebi). Start on the VC Reset confirm; your calibration (ms) is on the first phase." } } },
+                  "Celebi). Start on the VC Reset confirm; your calibration (ms) is on the first phase." } },
+              "gbc-vc" },
             { "custom-3ds", "3ds", "Custom", TimerTemplate::Custom, "custom-3ds", one },
             // Switch: custom until those games are covered
             { "custom-switch", "switch", "Custom", TimerTemplate::Custom, "custom-switch", one },
