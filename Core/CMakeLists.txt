@@ -12,6 +12,7 @@ add_library(PokeTimerPlusCore STATIC
     Audio/miniaudio_impl.c
     Gen6/XYTid.cpp
     Gen6/XYTid.hpp
+    Gen6/XYTidHit.hpp
     Profile/CalibrationStore.cpp
     Profile/CalibrationStore.hpp
     Timer/Calibrator.cpp

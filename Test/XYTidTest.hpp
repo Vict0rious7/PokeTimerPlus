@@ -18,6 +18,7 @@ private slots:
     void timeline();
     void nudges();
     void handoff();
+    void hitError();
 };
 
 #endif // XYTIDTEST_HPP

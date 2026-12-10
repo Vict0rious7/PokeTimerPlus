@@ -5,6 +5,7 @@
 
 #include "XYTidTest.hpp"
 #include <Core/Gen6/XYTid.hpp>
+#include <Core/Gen6/XYTidHit.hpp>
 #include <QTest>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -142,4 +143,15 @@ void XYTidTest::handoff()
     QCOMPARE(*h->target, 165u);
     QCOMPARE(Handoff::fromString(h->toString())->toString(), h->toString());
     QVERIFY(!Handoff::fromString("PokeTimerPlus XYTID 2 state=1,2,3,4 tap=5").has_value());
+}
+
+void XYTidTest::hitError()
+{
+    // Victor's Y, 2026-12-10: windows 138, 36, 16, 56 in a row; aimed at the 16, got the ID of the 138
+    auto row = [](u32 advance, u32 wait, u32 window) { return Row { advance, 0, {}, wait, window }; };
+    const Row a = row(10, 1000, 138), b = row(11, 1138, 36), aim = row(12, 1174, 16), d = row(13, 1190, 56);
+    QCOMPARE(XYTidHit::errorFrames(a, aim), -44.0); // 36 + 8, not the 113 of window middle to window middle
+    QCOMPARE(XYTidHit::errorFrames(b, aim), -8.0); // the row just before: half the target's window
+    QCOMPARE(XYTidHit::errorFrames(d, aim), 8.0); // the row just after
+    QCOMPARE(XYTidHit::errorFrames(aim, aim), 0.0);
 }

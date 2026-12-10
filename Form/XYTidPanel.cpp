@@ -6,6 +6,7 @@
 
 #include "XYTidPanel.hpp"
 
+#include <Core/Gen6/XYTidHit.hpp>
 #include <Core/Util/Clock.hpp>
 #include <QApplication>
 #include <QClipboard>
@@ -238,10 +239,9 @@ bool XYTidPanel::calibrate(const Calibrator &)
         emit message(tr("Target hit: no change."));
         return true;
     }
-    const XYTid::Row &got = lastRows_[size_t(best)];
-    const double error = (got.wait + got.window / 2.0) - (lastAim_->wait + lastAim_->window / 2.0); // frames, + = late
+    const double error = XYTidHit::errorFrames(lastRows_[size_t(best)], *lastAim_); // frames, + = late
     pressMs_->setValue(pressMs_->value() - error * msPerFrame());
-    emit message(tr("%1 frames %2. A press: %3 ms.")
+    emit message(tr("At least %1 frames %2. A press: %3 ms.")
                      .arg(std::abs(error), 0, 'f', 0)
                      .arg(error > 0 ? tr("late") : tr("early"))
                      .arg(pressMs_->value(), 0, 'f', 1));
