@@ -27,7 +27,7 @@
 - "Hit" fields on every timer, Custom included: type what you got, Update corrects the calibration.
 
 **Flowing targets (FlowTimer's variable offset)**
-- Custom, continuous mode: start the clock, then type each target (frames or ms) when you know it. Beeps end on it. −1 / +1 frame and Remove last while it runs, a calibration applied to every target, and Hit on the last one.
+- Custom, continuous mode: start the clock, then type each target (frames or ms) when you know it. Beeps end on it. Targets typed before Start are kept for every start (and saved with **Save to profile**); targets typed while it runs are for that run only. −1 / +1 frame and Remove last while it runs, a calibration applied to every target, and Hit on the last one.
 - Gen 3 Variable Target: type the frame while the timer runs.
 
 **Comfort**

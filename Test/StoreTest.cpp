@@ -62,6 +62,8 @@ void StoreTest::roundTrip()
     s.set("e-egg/held", { { "ms", 167.43 } });
     s.set("frlg-static", { { "seedMs", -99 }, { "advances", 1616 } });
     s.customPhases["custom-3ds"] = { { CustomUnit::Advances, 1200, -3.5 }, { CustomUnit::Milliseconds, 5000, 0 } };
+    s.continuousTargets["custom-3ds"]
+        = { { CustomUnit::Advances, 720, 0 }, { CustomUnit::Advances, 1800, 0 }, { CustomUnit::Milliseconds, 14000, 0 } };
     s.hardware["gba"] = "nds-slot2";
     s.customFps["switch"] = 59.5;
     CalibrationStore t = CalibrationFile::fromJson(CalibrationFile::toJson(s));
@@ -72,6 +74,11 @@ void StoreTest::roundTrip()
     QCOMPARE(t.customPhases["custom-3ds"].size(), size_t(2));
     QVERIFY(t.customPhases["custom-3ds"][0].unit == CustomUnit::Advances);
     QCOMPARE(t.customPhases["custom-3ds"][0].calibration, -3.5);
+    QCOMPARE(t.continuousTargets["custom-3ds"].size(), size_t(3));
+    QVERIFY(t.continuousTargets["custom-3ds"][1].unit == CustomUnit::Advances);
+    QCOMPARE(t.continuousTargets["custom-3ds"][1].target, 1800);
+    QVERIFY(t.continuousTargets["custom-3ds"][2].unit == CustomUnit::Milliseconds);
+    QVERIFY(t.has("custom-3ds"));
     QCOMPARE(t.hardware["gba"], std::string("nds-slot2"));
     QCOMPARE(t.customFps["switch"], 59.5);
 }
@@ -90,6 +97,7 @@ void StoreTest::tolerantParsing()
     QCOMPARE(odd.customPhases["c"].size(), size_t(1));
     QVERIFY(odd.customPhases["c"][0].unit == CustomUnit::Milliseconds);
     QVERIFY(odd.customFps.empty());
+    QVERIFY(odd.continuousTargets.empty()); // files from 0.3.x have no continuous targets
 }
 
 void StoreTest::saveAndLoad()

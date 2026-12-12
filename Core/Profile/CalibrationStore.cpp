@@ -14,7 +14,7 @@ using json = nlohmann::json;
 
 bool CalibrationStore::has(const std::string &key) const
 {
-    return calibrations.contains(key) || customPhases.contains(key);
+    return calibrations.contains(key) || customPhases.contains(key) || continuousTargets.contains(key);
 }
 
 std::optional<double> CalibrationStore::get(const std::string &key, const std::string &field) const
@@ -33,23 +33,63 @@ void CalibrationStore::set(const std::string &key, const std::map<std::string, d
     calibrations[key] = fields;
 }
 
-namespace CalibrationFile
+namespace
 {
-    std::string toJson(const CalibrationStore &store)
+    json phaseLists(const std::map<std::string, std::vector<CustomPhase>> &lists)
     {
-        json custom = json::object();
-        for (const auto &[key, phases] : store.customPhases)
+        json out = json::object();
+        for (const auto &[key, phases] : lists)
         {
             json list = json::array();
             for (const auto &p : phases)
             {
                 list.push_back({ { "unit", std::string(toString(p.unit)) }, { "target", p.target }, { "calibration", p.calibration } });
             }
-            custom[key] = list;
+            out[key] = list;
         }
+        return out;
+    }
+
+    void readPhaseLists(const json &object, std::map<std::string, std::vector<CustomPhase>> &lists)
+    {
+        for (auto it = object.begin(); it != object.end(); ++it)
+        {
+            if (!it->is_array())
+            {
+                continue;
+            }
+            std::vector<CustomPhase> phases;
+            for (const auto &p : *it)
+            {
+                if (!p.is_object())
+                {
+                    continue;
+                }
+                CustomPhase phase;
+                phase.unit = customUnitFromString(p.value("unit", std::string())).value_or(phase.unit);
+                if (p.contains("target") && p["target"].is_number())
+                {
+                    phase.target = p["target"].get<int>();
+                }
+                if (p.contains("calibration") && p["calibration"].is_number())
+                {
+                    phase.calibration = p["calibration"].get<double>();
+                }
+                phases.push_back(phase);
+            }
+            lists[it.key()] = phases;
+        }
+    }
+}
+
+namespace CalibrationFile
+{
+    std::string toJson(const CalibrationStore &store)
+    {
         json j = { { "version", store.version },
                    { "calibrations", store.calibrations },
-                   { "customPhases", custom },
+                   { "customPhases", phaseLists(store.customPhases) },
+                   { "continuousTargets", phaseLists(store.continuousTargets) },
                    { "hardware", store.hardware },
                    { "customFps", store.customFps } };
         return j.dump(2);
@@ -92,33 +132,11 @@ namespace CalibrationFile
         }
         if (const json *c = object("customPhases"))
         {
-            for (auto it = c->begin(); it != c->end(); ++it)
-            {
-                if (!it->is_array())
-                {
-                    continue;
-                }
-                std::vector<CustomPhase> phases;
-                for (const auto &p : *it)
-                {
-                    if (!p.is_object())
-                    {
-                        continue;
-                    }
-                    CustomPhase phase;
-                    phase.unit = customUnitFromString(p.value("unit", std::string())).value_or(phase.unit);
-                    if (p.contains("target") && p["target"].is_number())
-                    {
-                        phase.target = p["target"].get<int>();
-                    }
-                    if (p.contains("calibration") && p["calibration"].is_number())
-                    {
-                        phase.calibration = p["calibration"].get<double>();
-                    }
-                    phases.push_back(phase);
-                }
-                store.customPhases[it.key()] = phases;
-            }
+            readPhaseLists(*c, store.customPhases);
+        }
+        if (const json *c = object("continuousTargets"))
+        {
+            readPhaseLists(*c, store.continuousTargets);
         }
         if (const json *h = object("hardware"))
         {
@@ -148,7 +166,7 @@ namespace CalibrationFile
         std::ifstream in(path, std::ios::binary);
         if (!in)
         {
-            return {};
+            return { };
         }
         std::stringstream ss;
         ss << in.rdbuf();
