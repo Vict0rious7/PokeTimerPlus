@@ -3,6 +3,7 @@
  */
 
 #include "MainWindow.hpp"
+#include "ConsoleClockBox.hpp"
 
 #include "TimerController.hpp"
 #include "TimerDisplay.hpp"
@@ -85,8 +86,7 @@ namespace
         case TimerTemplate::Custom:
             break;
         }
-        return { QObject::tr("Your own phases in ms or advances, or targets added while it runs."),
-                 QStringLiteral("timers-and-calibration/") };
+        return { QObject::tr("Your own phases in ms or advances, or continuous targets."), QStringLiteral("timers-and-calibration/") };
     }
 
     // "One. Two. Three." -> { "One.", "Two. Three." }
@@ -248,6 +248,8 @@ void MainWindow::buildUi()
     display_ = new TimerDisplay;
     timerLayout->addWidget(display_);
     right->addWidget(timerBox, 1);
+    consoleClock_ = new ConsoleClockBox;
+    right->addWidget(consoleClock_);
     auto *buttons = new QHBoxLayout;
     updateButton_ = new QPushButton(tr("Update"));
     updateButton_->setToolTip(tr("Enter what you hit in the \"Hit\" fields, then Update: the calibration is corrected."));
@@ -300,6 +302,15 @@ void MainWindow::showConsole(int index)
     }
     consolePages_[index]->layout()->addWidget(columns_);
     selectConsole(index);
+    consoleClock_->setVisible(console().id == "3ds");
+}
+
+void MainWindow::markStart(double timerZeroMs)
+{
+    if (console().id == "3ds")
+    {
+        consoleClock_->setStart(timerZeroMs);
+    }
 }
 
 void MainWindow::showMessage(const QString &text, int ms)
@@ -461,6 +472,8 @@ void MainWindow::prefill(const RngType &type, TimerPanel *panel)
             {
                 custom->setLayout({ { CustomUnit::Milliseconds, 5000, 0 }, { CustomUnit::Advances, 0, 0 } });
             }
+            auto targets = store_.continuousTargets.find(key);
+            custom->setPlannedTargets(targets != store_.continuousTargets.end() ? targets->second : std::vector<CustomPhase>());
         }
     }
 }
@@ -555,15 +568,20 @@ void MainWindow::updateSaveState()
     bool same = it != store_.calibrations.end() && it->second == section->calibration();
     if (auto *custom = qobject_cast<CustomPanel *>(section))
     {
+        auto samePhases = [](const std::vector<CustomPhase> *saved, const std::vector<CustomPhase> &mine) {
+            bool equal = saved && saved->size() == mine.size();
+            for (size_t i = 0; equal && i < mine.size(); i++)
+            {
+                equal = (*saved)[i].unit == mine[i].unit && (*saved)[i].target == mine[i].target
+                    && (*saved)[i].calibration == mine[i].calibration;
+            }
+            return equal;
+        };
         auto phases = store_.customPhases.find(key);
-        auto mine = custom->layout();
-        bool samePhases = phases != store_.customPhases.end() && phases->second.size() == mine.size();
-        for (size_t i = 0; samePhases && i < mine.size(); i++)
-        {
-            samePhases = phases->second[i].unit == mine[i].unit && phases->second[i].target == mine[i].target
-                && phases->second[i].calibration == mine[i].calibration;
-        }
-        same = same && samePhases;
+        auto targets = store_.continuousTargets.find(key);
+        const std::vector<CustomPhase> noTargets;
+        same = same && samePhases(phases != store_.customPhases.end() ? &phases->second : nullptr, custom->layout())
+            && samePhases(targets != store_.continuousTargets.end() ? &targets->second : &noTargets, custom->plannedTargets());
     }
     if (it == store_.calibrations.end())
     {
@@ -591,6 +609,7 @@ void MainWindow::saveCalibration()
     if (auto *custom = qobject_cast<CustomPanel *>(p->current()))
     {
         store_.customPhases[key] = custom->layout();
+        store_.continuousTargets[key] = custom->plannedTargets();
     }
     saveStore();
     updateSaveState();
@@ -624,6 +643,10 @@ void MainWindow::updatePreview()
     const Calibrator cal = calibrator();
     if (p->current()->isContinuous())
     {
+        if (auto *custom = qobject_cast<CustomPanel *>(p->current()))
+        {
+            custom->showPlan(cal);
+        }
         display_->showPhases(preTimerMs(), std::numeric_limits<double>::quiet_NaN());
         display_->setMinutesBefore(-1);
         return;
@@ -661,6 +684,10 @@ void MainWindow::setRunningUi(bool running)
     if (TimerPanel *p = panel())
     {
         p->setRunning(running);
+        if (auto *custom = qobject_cast<CustomPanel *>(p->current()); custom && !running)
+        {
+            custom->showPlan(calibrator());
+        }
     }
 }
 
@@ -690,6 +717,7 @@ void MainWindow::startStop()
         }
         controller_->startExternal();
         xy->startSession(Clock::nowMs());
+        markStart(Clock::nowMs());
         setRunningUi(true);
         // Space must reach the step, not a text field that had the focus
         if (QWidget *focus = QApplication::focusWidget())
@@ -702,18 +730,32 @@ void MainWindow::startStop()
     {
         runPreTimer_ = preTimerMs() > 0;
         controller_->startContinuous(preTimerMs());
-    }
-    else
-    {
-        const auto phases = p->current()->phases(calibrator());
-        if (phases.empty())
+        markStart(Clock::nowMs() + preTimerMs());
+        // The targets set before Start (counted from the reset, like the ones added while it runs)
+        auto *custom = qobject_cast<CustomPanel *>(p->current());
+        if (custom)
         {
-            showMessage(tr("Enter the targets first."), 4000);
-            return;
+            for (const CustomPhase &t : custom->plannedTargets())
+            {
+                controller_->addTarget(custom->resolveTarget(calibrator(), t.target, t.unit != CustomUnit::Milliseconds));
+            }
         }
-        runPreTimer_ = preTimerMs() > 0;
-        controller_->start(withPreTimer(phases, preTimerMs()));
+        setRunningUi(true);
+        if (custom)
+        {
+            custom->showTargets(controller_->targets(), calibrator());
+        }
+        return;
     }
+    const auto phases = p->current()->phases(calibrator());
+    if (phases.empty())
+    {
+        showMessage(tr("Enter the targets first."), 4000);
+        return;
+    }
+    runPreTimer_ = preTimerMs() > 0;
+    controller_->start(withPreTimer(phases, preTimerMs()));
+    markStart(Clock::nowMs() + preTimerMs());
     setRunningUi(true);
 }
 
@@ -804,6 +846,10 @@ void MainWindow::outputChanged()
 
 void MainWindow::listen()
 {
+    if (qEnvironmentVariableIsSet("POKETIMERPLUS_SANDBOX"))
+    {
+        return; // a test build never takes the socket from the app in use
+    }
     server_ = new QLocalServer(this);
     server_->setSocketOptions(QLocalServer::UserAccessOption);
     if (!server_->listen(QString::fromLatin1(XYTid::SOCKET_NAME)))

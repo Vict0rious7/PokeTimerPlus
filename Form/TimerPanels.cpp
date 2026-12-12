@@ -203,7 +203,7 @@ std::vector<double> Gen3FramesPanel::phases(const Calibrator &calibrator) const
     }
     if (targetFrame_->value() == 0)
     {
-        return {};
+        return { };
     }
     return { targetPhase(calibrator) };
 }
@@ -275,7 +275,7 @@ std::vector<double> SeedAdvancesPanel::phases(const Calibrator &calibrator) cons
 {
     if (seed_->value() == 0 || advances_->value() == 0)
     {
-        return {};
+        return { };
     }
     // Phase 1: power on -> seed (press at its end); phase 2: the advances, counted in frames.
     return { seed_->value() + seedCalibration_->value(), calibrator.toMilliseconds(advances_->value() + advancesCalibration_->value()) };
@@ -326,7 +326,7 @@ Gen4DelayPanel::Gen4DelayPanel(QWidget *parent) : TimerPanel(parent)
     watch(targetSecond_, false);
     watch(calibratedDelay_, true);
     watch(calibratedSecond_, true);
-    setCalibration({});
+    setCalibration({ });
 }
 
 Gen4Targets Gen4DelayPanel::targets() const
@@ -352,7 +352,7 @@ std::vector<double> Gen4DelayPanel::phases(const Calibrator &calibrator) const
 {
     if (targetDelay_->value() == 0)
     {
-        return {};
+        return { };
     }
     return Timers::gen4Phases(calibrator, targets(), { calibratedDelay_->value(), calibratedSecond_->value() });
 }
@@ -418,7 +418,7 @@ Gen5Panel::Gen5Panel(QWidget *parent) : TimerPanel(parent)
     watch(calibration_, true);
     watch(entralink_, true);
     watch(frame_, true);
-    setCalibration({});
+    setCalibration({ });
     updateRows();
 }
 
@@ -467,7 +467,7 @@ std::vector<double> Gen5Panel::phases(const Calibrator &calibrator) const
     const Gen5Targets t = targets();
     if (t.mode != Gen5Mode::Standard && t.targetDelay == 0)
     {
-        return {};
+        return { };
     }
     return Timers::gen5Phases(calibrator, t, cal());
 }
@@ -501,7 +501,7 @@ CustomPanel::CustomPanel(QWidget *parent) : TimerPanel(parent)
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    continuous_ = new QCheckBox(tr("Continuous: the timer keeps running, add targets while it runs"));
+    continuous_ = new QCheckBox(tr("Continuous: the clock keeps running, beeps end on each target"));
     layout->addWidget(continuous_);
     stack_ = new QStackedWidget;
     layout->addWidget(stack_, 1);
@@ -522,7 +522,7 @@ CustomPanel::CustomPanel(QWidget *parent) : TimerPanel(parent)
     phasesLayout->addLayout(buttons);
     stack_->addWidget(phasesBox);
     connect(add, &QPushButton::clicked, this, [this] {
-        addRow({});
+        addRow({ });
         emit changed();
         emit calibrationEdited();
     });
@@ -561,7 +561,7 @@ CustomPanel::CustomPanel(QWidget *parent) : TimerPanel(parent)
     auto *nudge = new QHBoxLayout;
     minus_ = new QPushButton(tr("−1 frame"));
     plus_ = new QPushButton(tr("+1 frame"));
-    removeLast_ = new QPushButton(tr("Remove last"));
+    removeLast_ = new QPushButton(tr("Remove"));
     nudge->addWidget(minus_);
     nudge->addWidget(plus_);
     nudge->addWidget(removeLast_);
@@ -569,13 +569,25 @@ CustomPanel::CustomPanel(QWidget *parent) : TimerPanel(parent)
     contLayout->addLayout(nudge);
     stack_->addWidget(contBox);
 
+    // Stopped: the target goes into the plan (kept for every start). Running: into this run only.
     auto requestAdd = [this] {
-        if (running_ && target_->value() > 0)
+        if (!continuous_->isChecked() || target_->value() <= 0)
         {
-            typed_.push_back({ double(target_->value()), unit_->currentData().toBool() });
-            emit addTargetRequested(target_->value(), unit_->currentData().toBool());
-            target_->selectAll();
+            return;
         }
+        const bool frames = unit_->currentData().toBool();
+        if (running_)
+        {
+            typed_.push_back({ double(target_->value()), frames });
+            emit addTargetRequested(target_->value(), frames);
+        }
+        else
+        {
+            plan_.push_back({ frames ? CustomUnit::Advances : CustomUnit::Milliseconds, target_->value(), 0 });
+            emit changed();
+            emit calibrationEdited();
+        }
+        target_->selectAll();
     };
     connect(add_, &QPushButton::clicked, this, requestAdd);
     connect(target_, &QSpinBox::editingFinished, this, [this, requestAdd] {
@@ -587,11 +599,23 @@ CustomPanel::CustomPanel(QWidget *parent) : TimerPanel(parent)
     connect(minus_, &QPushButton::clicked, this, [this] { emit nudgeRequested(-1); });
     connect(plus_, &QPushButton::clicked, this, [this] { emit nudgeRequested(1); });
     connect(removeLast_, &QPushButton::clicked, this, [this] {
-        if (!typed_.empty())
+        if (running_)
         {
-            typed_.pop_back();
+            if (!typed_.empty())
+            {
+                typed_.pop_back();
+            }
+            emit removeLastRequested();
+            return;
         }
-        emit removeLastRequested();
+        // Stopped: the selected target, or the last one
+        const int row = targets_->currentRow() >= 0 ? targets_->currentRow() : int(plan_.size()) - 1;
+        if (row >= 0 && row < int(plan_.size()))
+        {
+            plan_.erase(plan_.begin() + row);
+            emit changed();
+            emit calibrationEdited();
+        }
     });
     watch(continuousCalibration_, true);
     connect(continuous_, &QCheckBox::toggled, this, [this] {
@@ -606,11 +630,11 @@ void CustomPanel::updateMode()
 {
     stack_->setCurrentIndex(continuous_->isChecked() ? 1 : 0);
     continuous_->setEnabled(!running_);
-    const bool canEdit = running_ && continuous_->isChecked();
-    add_->setEnabled(canEdit);
-    minus_->setEnabled(canEdit);
-    plus_->setEnabled(canEdit);
-    removeLast_->setEnabled(canEdit);
+    const bool canNudge = running_ && continuous_->isChecked();
+    minus_->setEnabled(canNudge);
+    plus_->setEnabled(canNudge);
+    removeLast_->setText(running_ ? tr("Remove last") : tr("Remove"));
+    removeLast_->setToolTip(running_ ? QString() : tr("The selected target, or the last one"));
     table_->setEnabled(!running_);
 }
 
@@ -619,8 +643,17 @@ void CustomPanel::setRunning(bool running)
     running_ = running;
     if (running)
     {
+        // The run starts with the plan; MainWindow adds it to the timer, then shows the list.
         typed_.clear();
+        for (const CustomPhase &t : plan_)
+        {
+            typed_.push_back({ double(t.target), t.unit != CustomUnit::Milliseconds });
+        }
         targets_->clear();
+    }
+    else
+    {
+        targets_->setCurrentRow(-1); // Remove takes the last target unless one is picked again
     }
     updateMode();
     if (running && continuous_->isChecked())
@@ -707,7 +740,7 @@ std::vector<double> CustomPanel::phases(const Calibrator &calibrator) const
 {
     if (continuous_->isChecked())
     {
-        return {};
+        return { };
     }
     return Timers::customPhases(calibrator, layout());
 }
@@ -755,6 +788,11 @@ double CustomPanel::resolveTarget(const Calibrator &calibrator, double value, bo
     return (frames ? value * calibrator.msPerFrame() : value) + continuousCalibration_->value();
 }
 
+QString CustomPanel::typedText(double value, bool frames)
+{
+    return frames ? tr("%1 frames").arg(value, 0, 'f', 0) : tr("%1 ms").arg(value, 0, 'f', 0);
+}
+
 void CustomPanel::showTargets(const std::vector<double> &targetsMs, const Calibrator &calibrator)
 {
     targets_->clear();
@@ -763,11 +801,49 @@ void CustomPanel::showTargets(const std::vector<double> &targetsMs, const Calibr
         QString typed;
         if (i < typed_.size())
         {
-            typed = typed_[i].second ? tr("%1 frames").arg(typed_[i].first, 0, 'f', 0) : tr("%1 ms").arg(typed_[i].first, 0, 'f', 0);
+            typed = typedText(typed_[i].first, typed_[i].second);
         }
         targets_->addItem(tr("%1  →  %2 s").arg(typed).arg(QLocale::c().toString(targetsMs[i] / 1000.0, 'f', 3)));
     }
     (void)calibrator;
+}
+
+void CustomPanel::showPlan(const Calibrator &calibrator)
+{
+    if (running_)
+    {
+        return;
+    }
+    const int selected = targets_->currentRow();
+    targets_->clear();
+    for (const CustomPhase &t : plan_)
+    {
+        const bool frames = t.unit != CustomUnit::Milliseconds;
+        const double ms = resolveTarget(calibrator, t.target, frames);
+        targets_->addItem(tr("%1  →  %2 s").arg(typedText(t.target, frames)).arg(QLocale::c().toString(ms / 1000.0, 'f', 3)));
+    }
+    if (selected >= 0 && selected < targets_->count())
+    {
+        targets_->setCurrentRow(selected);
+    }
+}
+
+std::vector<CustomPhase> CustomPanel::plannedTargets() const
+{
+    return plan_;
+}
+
+void CustomPanel::setPlannedTargets(const std::vector<CustomPhase> &targets)
+{
+    plan_.clear();
+    for (const CustomPhase &t : targets)
+    {
+        if (t.target > 0)
+        {
+            plan_.push_back({ t.unit == CustomUnit::Milliseconds ? CustomUnit::Milliseconds : CustomUnit::Advances, t.target, 0 });
+        }
+    }
+    emit changed();
 }
 
 // ---------------------------------------------------------------- sections

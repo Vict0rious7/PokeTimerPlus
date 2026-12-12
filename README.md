@@ -27,8 +27,12 @@
 - "Hit" fields on every timer, Custom included: type what you got, Update corrects the calibration.
 
 **Flowing targets (FlowTimer's variable offset)**
-- Custom, continuous mode: start the clock, then type each target (frames or ms) when you know it. Beeps end on it. −1 / +1 frame and Remove last while it runs, a calibration applied to every target, and Hit on the last one.
+- Custom, continuous mode: start the clock, then type each target (frames or ms) when you know it. Beeps end on it. Targets typed before Start are kept for every start (and saved with **Save to profile**); targets typed while it runs are for that run only. −1 / +1 frame and Remove last while it runs, a calibration applied to every target, and Hit on the last one.
 - Gen 3 Variable Target: type the frame while the timer runs.
+
+**3DS clock / PokeGear clock (VC Crystal)** (3DS tab, under the timer)
+- The 3DS's time (or Crystal VC's PokeGear time) to the tenth of a second, for any game (X / Y boot times for the Gen 6 seed search, Crystal VC Celebi…), running apart from the timers. Type the HH:MM the clock shows and press **Minute changed** as its minute ticks over; it's as exact as that press.
+- Every Start notes the clock's time of the timer's zero (after the pre-timer, if it's on), to the ms: select it to copy it.
 
 **Comfort**
 - Beep count, interval and sound, and an optional screen flash on each beep.
@@ -79,7 +83,7 @@ Saved calibrations: `~/Library/Application Support/PokeTimerPlus/PokeTimerPlus/c
 
 ## Development aids
 
-`POKETIMERPLUS_SCREENSHOT=<png>` saves the window and quits (`POKETIMERPLUS_SCREENSHOT_SETTINGS=<png>`: the Settings dialog); `POKETIMERPLUS_AUTOSTART=<ms>` clicks Start after that delay.
+`POKETIMERPLUS_SCREENSHOT=<png>` saves the window and quits (`POKETIMERPLUS_SCREENSHOT_SETTINGS=<png>`: the Settings dialog); `POKETIMERPLUS_AUTOSTART=<ms>` clicks Start after that delay. `POKETIMERPLUS_SANDBOX=1` keeps its own settings and calibrations (organisation `PokeTimerPlus-sandbox`) and doesn't listen to PokeFinderPlus, to test a build next to the app in use.
 
 ## Licence and credits
 

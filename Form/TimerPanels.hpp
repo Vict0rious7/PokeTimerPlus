@@ -80,9 +80,9 @@ signals:
     void removeLastRequested();
 
 protected:
-    static QSpinBox *spin(int min, int max, const QString &suffix = {});
-    static QSpinBox *targetSpin(int max, const QString &suffix = {}); // shows empty at 0
-    static QDoubleSpinBox *doubleSpin(const QString &suffix = {});
+    static QSpinBox *spin(int min, int max, const QString &suffix = { });
+    static QSpinBox *targetSpin(int max, const QString &suffix = { }); // shows empty at 0
+    static QDoubleSpinBox *doubleSpin(const QString &suffix = { });
     static QLineEdit *hitEdit(const QString &placeholder);
     static std::optional<double> hit(const QLineEdit *edit);
     static double field(const Fields &f, const char *key, double fallback);
@@ -172,7 +172,7 @@ private:
     QLineEdit *delayHit_, *secondHit_, *advancesHit_;
 };
 
-// Free phases, or continuous (the clock runs, targets are added on the fly). Fields: continuous (ms)
+// Free phases, or continuous (the clock runs; targets set before Start, more added on the fly). Fields: continuous (ms)
 class CustomPanel : public TimerPanel
 {
     Q_OBJECT
@@ -187,13 +187,18 @@ public:
 
     std::vector<CustomPhase> layout() const;
     void setLayout(const std::vector<CustomPhase> &phases);
-    // Continuous mode
+    // Continuous mode. The plan = targets set while stopped (Advances = frames, Milliseconds = ms): kept from one
+    // start to the next and saved with the profile. Targets added while it runs are for that run only.
+    std::vector<CustomPhase> plannedTargets() const;
+    void setPlannedTargets(const std::vector<CustomPhase> &targets);
     double resolveTarget(const Calibrator &calibrator, double value, bool frames) const; // ms from start
-    void showTargets(const std::vector<double> &targetsMs, const Calibrator &calibrator);
+    void showTargets(const std::vector<double> &targetsMs, const Calibrator &calibrator); // while running
+    void showPlan(const Calibrator &calibrator); // while stopped
 
 private:
     void addRow(const CustomPhase &phase);
     void updateMode();
+    static QString typedText(double value, bool frames);
     QCheckBox *continuous_;
     QStackedWidget *stack_;
     QTableWidget *table_;
@@ -205,7 +210,8 @@ private:
     QListWidget *targets_;
     QPushButton *minus_, *plus_, *removeLast_;
     QLineEdit *continuousHit_;
-    std::vector<std::pair<double, bool>> typed_; // targets as typed, for Update
+    std::vector<CustomPhase> plan_;
+    std::vector<std::pair<double, bool>> typed_; // targets of the current / last run as typed, for Update
     bool running_ = false;
 };
 

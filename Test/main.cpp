@@ -3,8 +3,9 @@
  */
 
 #include "AudioTest.hpp"
-#include "StoreTest.hpp"
+#include "ConsoleClockTest.hpp"
 #include "ScheduleTest.hpp"
+#include "StoreTest.hpp"
 #include "TimersTest.hpp"
 #include "XYTidTest.hpp"
 #include <QCoreApplication>
@@ -32,6 +33,10 @@ int main(int argc, char *argv[])
     }
     {
         XYTidTest test;
+        status |= QTest::qExec(&test, argc, argv);
+    }
+    {
+        ConsoleClockTest test;
         status |= QTest::qExec(&test, argc, argv);
     }
     return status;

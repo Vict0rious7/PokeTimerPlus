@@ -29,6 +29,7 @@ namespace PokePlus
     class Details;
     class Frame;
 }
+class ConsoleClockBox;
 class TimerController;
 class TimerDisplay;
 class TimerPanel;
@@ -64,6 +65,7 @@ private:
     void startStop();
     void spacePressed(); // Start/Stop, or the next step of a running XY TID
     void setRunningUi(bool running);
+    void markStart(double timerZeroMs); // the 3DS / PokeGear clock notes the time of the timer's zero (the reset)
     XYTidPanel *xyPanel() const; // the current panel if it is XY TID
     void listen(); // PokeFinderPlus' "Send to PokeTimerPlus"
     QByteArray receiveHandoff(const QByteArray &line);
@@ -103,6 +105,7 @@ private:
     QPushButton *saveButton_;
     QLabel *saveState_;
     TimerDisplay *display_;
+    ConsoleClockBox *consoleClock_;
     QPushButton *updateButton_;
     QPushButton *startButton_;
     QLabel *outputLabel_;

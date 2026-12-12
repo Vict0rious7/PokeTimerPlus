@@ -20,6 +20,9 @@ struct CalibrationStore
     std::map<std::string, std::map<std::string, double>> calibrations;
     // custom timers: key -> saved phases (with their calibration)
     std::map<std::string, std::vector<CustomPhase>> customPhases;
+    // custom timers in continuous mode: key -> targets set before Start (Advances = frames, Milliseconds = ms;
+    // calibration unused)
+    std::map<std::string, std::vector<CustomPhase>> continuousTargets;
     // console id -> chosen frame rate id ("Played on"), and the custom fps
     std::map<std::string, std::string> hardware;
     std::map<std::string, double> customFps;

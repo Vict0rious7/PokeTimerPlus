@@ -7,6 +7,8 @@ qt_add_executable(PokeTimerPlusTest
     main.cpp
     AudioTest.cpp
     AudioTest.hpp
+    ConsoleClockTest.cpp
+    ConsoleClockTest.hpp
     StoreTest.cpp
     StoreTest.hpp
     ScheduleTest.cpp
