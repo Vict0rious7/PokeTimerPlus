@@ -17,6 +17,12 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("PokeTimerPlus"));
     app.setOrganizationName(QStringLiteral("PokeTimerPlus"));
+    // Development aid: POKETIMERPLUS_SANDBOX=1 keeps its own settings and calibrations and leaves PokeFinderPlus' socket
+    // alone, so a test build can run next to the app in use.
+    if (qEnvironmentVariableIsSet("POKETIMERPLUS_SANDBOX"))
+    {
+        app.setOrganizationName(QStringLiteral("PokeTimerPlus-sandbox"));
+    }
 
     // Window / taskbar icon (the .app and .exe icons are set in CMakeLists.txt).
     QIcon icon;

@@ -79,7 +79,7 @@ Saved calibrations: `~/Library/Application Support/PokeTimerPlus/PokeTimerPlus/c
 
 ## Development aids
 
-`POKETIMERPLUS_SCREENSHOT=<png>` saves the window and quits (`POKETIMERPLUS_SCREENSHOT_SETTINGS=<png>`: the Settings dialog); `POKETIMERPLUS_AUTOSTART=<ms>` clicks Start after that delay.
+`POKETIMERPLUS_SCREENSHOT=<png>` saves the window and quits (`POKETIMERPLUS_SCREENSHOT_SETTINGS=<png>`: the Settings dialog); `POKETIMERPLUS_AUTOSTART=<ms>` clicks Start after that delay. `POKETIMERPLUS_SANDBOX=1` keeps its own settings and calibrations (organisation `PokeTimerPlus-sandbox`) and doesn't listen to PokeFinderPlus, to test a build next to the app in use.
 
 ## Licence and credits
 

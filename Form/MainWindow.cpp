@@ -804,6 +804,10 @@ void MainWindow::outputChanged()
 
 void MainWindow::listen()
 {
+    if (qEnvironmentVariableIsSet("POKETIMERPLUS_SANDBOX"))
+    {
+        return; // a test build never takes the socket from the app in use
+    }
     server_ = new QLocalServer(this);
     server_->setSocketOptions(QLocalServer::UserAccessOption);
     if (!server_->listen(QString::fromLatin1(XYTid::SOCKET_NAME)))
