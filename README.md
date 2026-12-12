@@ -30,6 +30,10 @@
 - Custom, continuous mode: start the clock, then type each target (frames or ms) when you know it. Beeps end on it. Targets typed before Start are kept for every start (and saved with **Save to profile**); targets typed while it runs are for that run only. −1 / +1 frame and Remove last while it runs, a calibration applied to every target, and Hit on the last one.
 - Gen 3 Variable Target: type the frame while the timer runs.
 
+**3DS clock** (3DS tab, under the timer)
+- The console's time to the tenth of a second, for any 3DS game (X / Y boot times for the Gen 6 seed search, Crystal VC Celebi…), running apart from the timers. Type the HH:MM the 3DS shows and press **Minute changed** as its minute ticks over; it's as exact as that press.
+- **Mark** notes the 3DS time and copies it; every Start notes the time of the timer's zero (after the pre-timer, if it's on). **Copy** copies the last mark.
+
 **Comfort**
 - Beep count, interval and sound, and an optional screen flash on each beep.
 - **Pre-timer** (Settings, off by default): a countdown before every timer except XY TID. Press Start, then reset (or confirm the clock) on its last beep. With it off, press Start at the moment you reset. Targets and saved calibrations count from the reset either way.

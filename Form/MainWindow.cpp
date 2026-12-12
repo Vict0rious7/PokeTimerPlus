@@ -3,6 +3,7 @@
  */
 
 #include "MainWindow.hpp"
+#include "ConsoleClockBox.hpp"
 
 #include "TimerController.hpp"
 #include "TimerDisplay.hpp"
@@ -247,6 +248,9 @@ void MainWindow::buildUi()
     display_ = new TimerDisplay;
     timerLayout->addWidget(display_);
     right->addWidget(timerBox, 1);
+    consoleClock_ = new ConsoleClockBox;
+    right->addWidget(consoleClock_);
+    connect(consoleClock_, &ConsoleClockBox::message, this, [this](const QString &t) { showMessage(t, 4000); });
     auto *buttons = new QHBoxLayout;
     updateButton_ = new QPushButton(tr("Update"));
     updateButton_->setToolTip(tr("Enter what you hit in the \"Hit\" fields, then Update: the calibration is corrected."));
@@ -299,6 +303,15 @@ void MainWindow::showConsole(int index)
     }
     consolePages_[index]->layout()->addWidget(columns_);
     selectConsole(index);
+    consoleClock_->setVisible(console().id == "3ds");
+}
+
+void MainWindow::markStart(double timerZeroMs)
+{
+    if (console().id == "3ds")
+    {
+        consoleClock_->mark(tr("Start"), timerZeroMs);
+    }
 }
 
 void MainWindow::showMessage(const QString &text, int ms)
@@ -705,6 +718,7 @@ void MainWindow::startStop()
         }
         controller_->startExternal();
         xy->startSession(Clock::nowMs());
+        markStart(Clock::nowMs());
         setRunningUi(true);
         // Space must reach the step, not a text field that had the focus
         if (QWidget *focus = QApplication::focusWidget())
@@ -717,6 +731,7 @@ void MainWindow::startStop()
     {
         runPreTimer_ = preTimerMs() > 0;
         controller_->startContinuous(preTimerMs());
+        markStart(Clock::nowMs() + preTimerMs());
         // The targets set before Start (counted from the reset, like the ones added while it runs)
         auto *custom = qobject_cast<CustomPanel *>(p->current());
         if (custom)
@@ -741,6 +756,7 @@ void MainWindow::startStop()
     }
     runPreTimer_ = preTimerMs() > 0;
     controller_->start(withPreTimer(phases, preTimerMs()));
+    markStart(Clock::nowMs() + preTimerMs());
     setRunningUi(true);
 }
 

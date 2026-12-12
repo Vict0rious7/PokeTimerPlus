@@ -5,6 +5,8 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 configure_file(AppVersion.hpp.in ${CMAKE_CURRENT_BINARY_DIR}/AppVersion.hpp)
 
 add_library(PokeTimerPlusForm STATIC
+    ConsoleClockBox.cpp
+    ConsoleClockBox.hpp
     MainWindow.cpp
     MainWindow.hpp
     SettingsDialog.cpp
