@@ -250,7 +250,6 @@ void MainWindow::buildUi()
     right->addWidget(timerBox, 1);
     consoleClock_ = new ConsoleClockBox;
     right->addWidget(consoleClock_);
-    connect(consoleClock_, &ConsoleClockBox::message, this, [this](const QString &t) { showMessage(t, 4000); });
     auto *buttons = new QHBoxLayout;
     updateButton_ = new QPushButton(tr("Update"));
     updateButton_->setToolTip(tr("Enter what you hit in the \"Hit\" fields, then Update: the calibration is corrected."));
@@ -310,7 +309,7 @@ void MainWindow::markStart(double timerZeroMs)
 {
     if (console().id == "3ds")
     {
-        consoleClock_->mark(tr("Start"), timerZeroMs);
+        consoleClock_->setStart(timerZeroMs);
     }
 }
 

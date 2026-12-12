@@ -1,7 +1,7 @@
 /*
  * This file is part of PokeTimerPlus
- * The console's clock to the tenth of a second, from one sync: the player types the HH:MM the console shows and
- * presses when its minute ticks over. As exact as that press (the player's reaction), whatever the game.
+ * A clock to the tenth of a second (the 3DS's, or Crystal VC's PokeGear), from one sync: the player types the HH:MM it
+ * shows and presses when its minute ticks over. As exact as that press (the player's reaction), whatever the game.
  */
 
 #ifndef CONSOLECLOCK_HPP
@@ -35,22 +35,24 @@ public:
         return s < 0 ? s + SECONDS_PER_DAY : s;
     }
 
-    // "HH:MM:SS.t", cut (not rounded) to the tenth, as the console would show it.
-    static std::string format(double secondsOfDay)
+    // "HH:MM:SS.t" (1 decimal) to "HH:MM:SS.ttt" (3), cut (not rounded), as the console would show it.
+    static std::string format(double secondsOfDay, int decimals = 1)
     {
-        long long tenths = static_cast<long long>(std::floor(secondsOfDay * 10 + 1e-6));
-        tenths = ((tenths % (TENTHS_PER_DAY)) + TENTHS_PER_DAY) % TENTHS_PER_DAY;
-        const int t = int(tenths % 10);
-        const long long secs = tenths / 10;
-        char text[16];
-        std::snprintf(text, sizeof(text), "%02d:%02d:%02d.%d", int(secs / 3600), int(secs / 60 % 60), int(secs % 60), t);
+        decimals = decimals < 1 ? 1 : (decimals > 3 ? 3 : decimals);
+        const long long scale = decimals == 1 ? 10 : (decimals == 2 ? 100 : 1000);
+        const long long perDay = 86400 * scale;
+        long long units = static_cast<long long>(std::floor(secondsOfDay * double(scale) + 1e-6));
+        units = ((units % perDay) + perDay) % perDay;
+        const long long secs = units / scale;
+        char text[24];
+        std::snprintf(text, sizeof(text), "%02d:%02d:%02d.%0*d", int(secs / 3600), int(secs / 60 % 60), int(secs % 60), decimals,
+                      int(units % scale));
         return text;
     }
 
 private:
     static constexpr int MINUTES_PER_DAY = 24 * 60;
     static constexpr double SECONDS_PER_DAY = 86400.0;
-    static constexpr long long TENTHS_PER_DAY = 864000;
     double baseSeconds_ = 0;
     double atMs_ = 0;
     bool synced_ = false;

@@ -31,4 +31,9 @@ void ConsoleClockTest::format()
     QCOMPARE(ConsoleClock::format(59.99), std::string("00:00:59.9")); // cut, never shown early
     QCOMPARE(ConsoleClock::format(0.3), std::string("00:00:00.3")); // 0.3 * 10 is 2.999… in doubles
     QCOMPARE(ConsoleClock::format(86399.95), std::string("23:59:59.9"));
+    // The Start time, to the ms (or the hundredth)
+    QCOMPARE(ConsoleClock::format(3600 + 61.4375, 3), std::string("01:01:01.437"));
+    QCOMPARE(ConsoleClock::format(0.001, 3), std::string("00:00:00.001"));
+    QCOMPARE(ConsoleClock::format(0.07, 2), std::string("00:00:00.07"));
+    QCOMPARE(ConsoleClock::format(86399.9999, 3), std::string("23:59:59.999"));
 }
