@@ -5,6 +5,7 @@
 #include "TimerPanels.hpp"
 #include "XYTidPanel.hpp"
 
+#include <Core/Timer/FrameRate.hpp>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -22,6 +23,7 @@
 #include <QTabBar>
 #include <QTableWidget>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <limits>
 
 // ---------------------------------------------------------------- base
@@ -497,12 +499,14 @@ int Gen5Panel::minutesBefore(const Calibrator &calibrator) const
 
 // ---------------------------------------------------------------- Custom
 
-CustomPanel::CustomPanel(QWidget *parent) : TimerPanel(parent)
+CustomPanel::CustomPanel(Mode mode, QWidget *parent) : TimerPanel(parent), mode_(mode)
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     continuous_ = new QCheckBox(tr("Continuous: the clock keeps running, beeps end on each target"));
     layout->addWidget(continuous_);
+    continuous_->setChecked(mode_ == Mode::Targets);
+    continuous_->setVisible(mode_ == Mode::Free);
     stack_ = new QStackedWidget;
     layout->addWidget(stack_, 1);
 
@@ -583,8 +587,9 @@ CustomPanel::CustomPanel(QWidget *parent) : TimerPanel(parent)
         }
         else
         {
-            plan_.push_back({ frames ? CustomUnit::Advances : CustomUnit::Milliseconds, target_->value(), 0 });
-            emit changed();
+            std::vector<CustomPhase> plan = plan_;
+            plan.push_back({ frames ? CustomUnit::Advances : CustomUnit::Milliseconds, target_->value(), 0 });
+            setPlannedTargets(plan);
             emit calibrationEdited();
         }
         target_->selectAll();
@@ -730,7 +735,10 @@ void CustomPanel::setCalibration(const Fields &f)
 {
     loading_ = true;
     continuousCalibration_->setValue(field(f, "continuous", 0));
-    continuous_->setChecked(field(f, "isContinuous", 0) != 0);
+    if (mode_ == Mode::Free)
+    {
+        continuous_->setChecked(field(f, "isContinuous", 0) != 0);
+    }
     updateMode();
     loading_ = false;
     emit changed();
@@ -793,17 +801,26 @@ QString CustomPanel::typedText(double value, bool frames)
     return frames ? tr("%1 frames").arg(value, 0, 'f', 0) : tr("%1 ms").arg(value, 0, 'f', 0);
 }
 
+QString CustomPanel::targetText(size_t index, size_t count, double value, bool frames, double ms) const
+{
+    const QString text = tr("%1  →  %2 s").arg(typedText(value, frames)).arg(QLocale::c().toString(ms / 1000.0, 'f', 3));
+    // The names go by order, so they only show while every step has its target
+    const size_t names = size_t(targetNames_.size());
+    return index < names && count >= names ? QStringLiteral("%1:  %2").arg(targetNames_[qsizetype(index)], text) : text;
+}
+
+void CustomPanel::setTargetNames(const QStringList &names)
+{
+    targetNames_ = names;
+}
+
 void CustomPanel::showTargets(const std::vector<double> &targetsMs, const Calibrator &calibrator)
 {
     targets_->clear();
     for (size_t i = 0; i < targetsMs.size(); i++)
     {
-        QString typed;
-        if (i < typed_.size())
-        {
-            typed = typedText(typed_[i].first, typed_[i].second);
-        }
-        targets_->addItem(tr("%1  →  %2 s").arg(typed).arg(QLocale::c().toString(targetsMs[i] / 1000.0, 'f', 3)));
+        const auto [value, frames] = i < typed_.size() ? typed_[i] : std::pair(targetsMs[i], false);
+        targets_->addItem(targetText(i, targetsMs.size(), value, frames, targetsMs[i]));
     }
     (void)calibrator;
 }
@@ -816,11 +833,10 @@ void CustomPanel::showPlan(const Calibrator &calibrator)
     }
     const int selected = targets_->currentRow();
     targets_->clear();
-    for (const CustomPhase &t : plan_)
+    for (size_t i = 0; i < plan_.size(); i++)
     {
-        const bool frames = t.unit != CustomUnit::Milliseconds;
-        const double ms = resolveTarget(calibrator, t.target, frames);
-        targets_->addItem(tr("%1  →  %2 s").arg(typedText(t.target, frames)).arg(QLocale::c().toString(ms / 1000.0, 'f', 3)));
+        const bool frames = plan_[i].unit != CustomUnit::Milliseconds;
+        targets_->addItem(targetText(i, plan_.size(), plan_[i].target, frames, resolveTarget(calibrator, plan_[i].target, frames)));
     }
     if (selected >= 0 && selected < targets_->count())
     {
@@ -842,6 +858,16 @@ void CustomPanel::setPlannedTargets(const std::vector<CustomPhase> &targets)
         {
             plan_.push_back({ t.unit == CustomUnit::Milliseconds ? CustomUnit::Milliseconds : CustomUnit::Advances, t.target, 0 });
         }
+    }
+    if (mode_ == Mode::Targets)
+    {
+        const Calibrator native(FrameRates::fps("3ds", 60)); // only to compare frames with ms
+        std::stable_sort(plan_.begin(), plan_.end(), [&native](const CustomPhase &a, const CustomPhase &b) {
+            auto ms = [&native](const CustomPhase &t) {
+                return t.unit == CustomUnit::Milliseconds ? double(t.target) : t.target * native.msPerFrame();
+            };
+            return ms(a) < ms(b);
+        });
     }
     emit changed();
 }
@@ -867,6 +893,9 @@ SectionedPanel::SectionedPanel(const std::vector<RngSection> &sections, TimerTem
         connect(p, &TimerPanel::changed, this, &TimerPanel::changed);
         connect(p, &TimerPanel::calibrationEdited, this, &TimerPanel::calibrationEdited);
         connect(p, &TimerPanel::setTargetRequested, this, &TimerPanel::setTargetRequested);
+        connect(p, &TimerPanel::addTargetRequested, this, &TimerPanel::addTargetRequested);
+        connect(p, &TimerPanel::nudgeRequested, this, &TimerPanel::nudgeRequested);
+        connect(p, &TimerPanel::removeLastRequested, this, &TimerPanel::removeLastRequested);
     }
     connect(bar_, &QTabBar::currentChanged, this, [this](int i) {
         stack_->setCurrentIndex(i);
@@ -939,6 +968,17 @@ TimerPanel *createPanel(const RngType &type)
         return new Gen5Panel;
     case TimerTemplate::Custom:
         return new CustomPanel;
+    case TimerTemplate::Targets:
+    {
+        auto *panel = new CustomPanel(CustomPanel::Mode::Targets);
+        QStringList names;
+        for (const RngTarget &t : type.sections.front().targets)
+        {
+            names << QString::fromStdString(t.name);
+        }
+        panel->setTargetNames(names);
+        return panel;
+    }
     case TimerTemplate::XYTid:
         return new XYTidPanel;
     }

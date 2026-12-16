@@ -12,6 +12,7 @@ class StoreTest : public QObject
     Q_OBJECT
 private slots:
     void catalog();
+    void fullSearch();
     void roundTrip();
     void tolerantParsing();
     void saveAndLoad();

@@ -56,6 +56,43 @@ void StoreTest::catalog()
     QVERIFY(!RngTypes::find("e-egg")->sections[0].note.empty()); // the shiny / IV hint
 }
 
+void StoreTest::fullSearch()
+{
+    const RngType *t = RngTypes::find("full-search");
+    QVERIFY(t);
+    QCOMPARE(t->console, std::string("3ds")); // the 3DS clock shows there
+    QVERIFY(t->timer == TimerTemplate::Targets);
+    QCOMPARE(t->frameRate, std::string("3ds")); // the beeps are counted at the native rate, whatever Played on says
+    QCOMPARE(FrameRates::fps(t->frameRate, 0), 59.834);
+    QCOMPARE(t->sections.size(), size_t(2));
+    QCOMPARE(RngTypes::calibrationKey(*t, t->sections[0]), std::string("full-search/xy"));
+    QCOMPARE(RngTypes::calibrationKey(*t, t->sections[1]), std::string("full-search/oras"));
+    auto frames = [](const RngSection &s) {
+        std::vector<int> out;
+        for (const auto &target : s.targets)
+        {
+            out.push_back(target.frame);
+        }
+        return out;
+    };
+    QCOMPARE(frames(t->sections[0]), (std::vector<int> { 720, 1800, 3000 })); // PokeFinderPlus' Seed Finder (IVs) defaults
+    QCOMPARE(frames(t->sections[1]), (std::vector<int> { 1200, 2400, 3600 }));
+    for (const auto &s : t->sections)
+    {
+        QCOMPARE(s.targets[0].name, std::string("Continue"));
+        QCOMPARE(s.targets[1].name, std::string("First revival"));
+        QCOMPARE(s.targets[2].name, std::string("Second revival"));
+    }
+    // Only this template has targets of its own
+    for (const auto &type : RngTypes::all())
+    {
+        for (const auto &s : type.sections)
+        {
+            QVERIFY2(s.targets.empty() == (type.timer != TimerTemplate::Targets), type.id.c_str());
+        }
+    }
+}
+
 void StoreTest::roundTrip()
 {
     CalibrationStore s;

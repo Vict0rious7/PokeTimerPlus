@@ -83,6 +83,9 @@ namespace
             return { QObject::tr("Delay, second or advances, by mode."), QStringLiteral("timers-and-calibration/#fields") };
         case TimerTemplate::XYTid:
             return { QObject::tr("Trainer ID and Secret ID from the opening blinks, fed by PokeFinderPlus."), QString() };
+        case TimerTemplate::Targets:
+            return { QObject::tr("Two fossils revived on beeps give PokeFinderPlus your Gen 6 seed."),
+                     QStringLiteral("xyoras/seed-finder/#full-search") };
         case TimerTemplate::Custom:
             break;
         }
@@ -429,28 +432,33 @@ TimerPanel *MainWindow::panelFor(const RngType &type)
             display_->showLabelled(label, remaining, std::numeric_limits<double>::quiet_NaN());
         });
     }
-    if (auto *custom = qobject_cast<CustomPanel *>(p))
-    {
-        connect(custom, &TimerPanel::addTargetRequested, this, [this, custom](double value, bool frames) {
-            if (!controller_->isContinuous())
-            {
-                return;
-            }
-            if (!controller_->addTarget(custom->resolveTarget(calibrator(), value, frames)))
-            {
-                showMessage(tr("That target has already passed."), 4000);
-            }
-            custom->showTargets(controller_->targets(), calibrator());
-        });
-        connect(custom, &TimerPanel::nudgeRequested, this, [this, custom](int frames) {
-            controller_->nudgeLastTarget(frames * calibrator().msPerFrame());
-            custom->showTargets(controller_->targets(), calibrator());
-        });
-        connect(custom, &TimerPanel::removeLastRequested, this, [this, custom] {
-            controller_->removeLastTarget();
-            custom->showTargets(controller_->targets(), calibrator());
-        });
-    }
+    // Continuous targets while running: of the panel itself, or of its current section
+    auto custom = [p] { return qobject_cast<CustomPanel *>(p->current()); };
+    connect(p, &TimerPanel::addTargetRequested, this, [this, custom](double value, bool frames) {
+        if (!controller_->isContinuous() || !custom())
+        {
+            return;
+        }
+        if (!controller_->addTarget(custom()->resolveTarget(calibrator(), value, frames)))
+        {
+            showMessage(tr("That target has already passed."), 4000);
+        }
+        custom()->showTargets(controller_->targets(), calibrator());
+    });
+    connect(p, &TimerPanel::nudgeRequested, this, [this, custom](int frames) {
+        controller_->nudgeLastTarget(frames * calibrator().msPerFrame());
+        if (custom())
+        {
+            custom()->showTargets(controller_->targets(), calibrator());
+        }
+    });
+    connect(p, &TimerPanel::removeLastRequested, this, [this, custom] {
+        controller_->removeLastTarget();
+        if (custom())
+        {
+            custom()->showTargets(controller_->targets(), calibrator());
+        }
+    });
     return p;
 }
 
@@ -472,8 +480,13 @@ void MainWindow::prefill(const RngType &type, TimerPanel *panel)
             {
                 custom->setLayout({ { CustomUnit::Milliseconds, 5000, 0 }, { CustomUnit::Advances, 0, 0 } });
             }
+            std::vector<CustomPhase> defaults; // the section's own targets (Full Search)
+            for (const RngTarget &t : type.sections[size_t(i)].targets)
+            {
+                defaults.push_back({ CustomUnit::Advances, t.frame, 0 });
+            }
             auto targets = store_.continuousTargets.find(key);
-            custom->setPlannedTargets(targets != store_.continuousTargets.end() ? targets->second : std::vector<CustomPhase>());
+            custom->setPlannedTargets(targets != store_.continuousTargets.end() ? targets->second : defaults);
         }
     }
 }
