@@ -19,7 +19,16 @@ enum class TimerTemplate
     Gen4Delay, // EonTimer Gen 4: target delay + second, calibrated delay + second
     Gen5, // EonTimer Gen 5 modes
     Custom, // free phases, or continuous (targets added while the timer runs)
+    Phases, // Custom, phases only
+    Targets, // Custom, always continuous, with the section's targets already filled in
     XYTid // XY Trainer ID: blink timeline + wait after the 4th step (6genTidSearch method), fed by PokeFinderPlus
+};
+
+// A beep filled in by default (TimerTemplate::Targets)
+struct RngTarget
+{
+    int frame; // from Start, at the type's frame rate
+    std::string name; // what to press on it
 };
 
 struct RngSection
@@ -27,6 +36,7 @@ struct RngSection
     std::string id; // "held", "pickup"; empty for single-section types
     std::string name;
     std::string note; // short hint shown under the fields (empty = none)
+    std::vector<RngTarget> targets = { }; // in time order; TimerTemplate::Targets only
 };
 
 struct RngType
@@ -37,7 +47,7 @@ struct RngType
     TimerTemplate timer;
     std::string calibrationKey; // where the calibration is saved; per section: key + "/" + section id
     std::vector<RngSection> sections; // at least one
-    std::string frameRate = {}; // FrameRates id used whatever "Played on" says (empty: the console's Played on)
+    std::string frameRate = { }; // FrameRates id used whatever "Played on" says (empty: the console's Played on)
 };
 
 struct Console

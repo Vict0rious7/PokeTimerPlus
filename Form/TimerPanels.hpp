@@ -177,7 +177,16 @@ class CustomPanel : public TimerPanel
 {
     Q_OBJECT
 public:
-    explicit CustomPanel(QWidget *parent = nullptr);
+    enum class Mode
+    {
+        Free, // the Continuous box chooses
+        Phases, // never continuous: no box
+        Targets // always continuous: no box
+    };
+
+    explicit CustomPanel(Mode mode = Mode::Free, QWidget *parent = nullptr);
+    // Mode::Targets: what each target is for, first to last. The targets are kept in time order.
+    void setTargetNames(const QStringList &names);
     Fields calibration() const override;
     void setCalibration(const Fields &fields) override;
     std::vector<double> phases(const Calibrator &calibrator) const override;
@@ -199,7 +208,11 @@ private:
     void addRow(const CustomPhase &phase);
     void updateMode();
     static QString typedText(double value, bool frames);
+    QString targetText(size_t index, size_t count, double value, bool frames, double ms) const; // a line of the list
+    Mode mode_;
+    QStringList targetNames_;
     QCheckBox *continuous_;
+    double savedContinuous_ = 0; // isContinuous as read, given back as is when the mode is fixed
     QStackedWidget *stack_;
     QTableWidget *table_;
     // continuous

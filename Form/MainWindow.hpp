@@ -15,9 +15,9 @@
 #include <map>
 
 class QComboBox;
-class QGroupBox;
 class QDoubleSpinBox;
 class QLabel;
+class QLineEdit;
 class QListWidget;
 class QLocalServer;
 class QLocalSocket;
@@ -96,7 +96,7 @@ private:
     QWidget *columns_; // RNG list · panel · Timer, shared by the console tabs
     QList<QWidget *> consolePages_;
     QComboBox *hardware_;
-    QGroupBox *hwBox_;
+    QLineEdit *fixedRate_; // in place of hardware_ for a type with its own frame rate: greyed, shows that rate
     QDoubleSpinBox *customFps_;
     QListWidget *types_;
     QStackedWidget *stack_;

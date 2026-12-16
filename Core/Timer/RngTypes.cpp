@@ -53,10 +53,25 @@ namespace RngTypes
             { "custom-ds", "ds", "Custom", TimerTemplate::Custom, "custom-ds", one },
             // 3DS
             { "xy-tid", "3ds", "XY TID", TimerTemplate::XYTid, "xy-tid", one },
+            // Gen 6 initial seed from two fossils (PokeFinderPlus Seed Finder (IVs), Full search), one profile for X, Y, Omega
+            // Ruby and Alpha Sapphire. The A that leaves the title screen makes the seed and starts the RNG; Continue doesn't
+            // change anything, so it has no beep. PokeFinderPlus assumes these frames: change both apps together.
+            { "full-search",
+              "3ds",
+              "Full Search",
+              TimerTemplate::Targets,
+              "full-search",
+              { { "",
+                  "",
+                  "Start with A on the HOME Menu; no A before the first beep. Omega Ruby and Alpha Sapphire need one A first, to skip "
+                  "the opening. After the title, press Continue when you like, then finish the scientist's dialogue on each revival beep, "
+                  "with no menu in between.",
+                  { { 1000, "Title screen" }, { 2400, "First revival" }, { 3600, "Second revival" } } } },
+              "3ds" },
             { "crystal-vc-celebi",
               "3ds",
               "Crystal VC Celebi",
-              TimerTemplate::Custom,
+              TimerTemplate::Phases,
               "crystal-vc-celebi",
               { { "", "",
                   "Shiny GS Ball Celebi, Pokemon Crystal on the 3DS Virtual Console. Send the phases from PokeFinderPlus (Gen 2 -> "

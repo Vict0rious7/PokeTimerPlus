@@ -56,6 +56,34 @@ void StoreTest::catalog()
     QVERIFY(!RngTypes::find("e-egg")->sections[0].note.empty()); // the shiny / IV hint
 }
 
+void StoreTest::fullSearch()
+{
+    const RngType *t = RngTypes::find("full-search");
+    QVERIFY(t);
+    QCOMPARE(t->console, std::string("3ds")); // the 3DS clock shows there
+    QVERIFY(t->timer == TimerTemplate::Targets);
+    QCOMPARE(t->frameRate, std::string("3ds")); // the beeps are counted at the native rate, whatever Played on says
+    QCOMPARE(FrameRates::fps(t->frameRate, 0), 59.834);
+    QCOMPARE(t->sections.size(), size_t(1)); // the same beeps for X, Y, Omega Ruby and Alpha Sapphire
+    QCOMPARE(RngTypes::calibrationKey(*t, t->sections[0]), std::string("full-search"));
+    const auto &targets = t->sections[0].targets; // PokeFinderPlus: SeedSearcher6::TITLE_BEEP and the Seed Finder's beeps
+    QCOMPARE(targets.size(), size_t(3));
+    QCOMPARE(targets[0].frame, 1000);
+    QCOMPARE(targets[0].name, std::string("Title screen"));
+    QCOMPARE(targets[1].frame, 2400);
+    QCOMPARE(targets[1].name, std::string("First revival"));
+    QCOMPARE(targets[2].frame, 3600);
+    QCOMPARE(targets[2].name, std::string("Second revival"));
+    // Only this template has targets of its own
+    for (const auto &type : RngTypes::all())
+    {
+        for (const auto &s : type.sections)
+        {
+            QVERIFY2(s.targets.empty() == (type.timer != TimerTemplate::Targets), type.id.c_str());
+        }
+    }
+}
+
 void StoreTest::roundTrip()
 {
     CalibrationStore s;

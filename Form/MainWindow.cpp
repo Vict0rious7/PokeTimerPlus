@@ -23,6 +23,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -82,7 +83,12 @@ namespace
         case TimerTemplate::Gen5:
             return { QObject::tr("Delay, second or advances, by mode."), QStringLiteral("timers-and-calibration/#fields") };
         case TimerTemplate::XYTid:
-            return { QObject::tr("Trainer ID and Secret ID from the opening blinks, fed by PokeFinderPlus."), QString() };
+            return { QObject::tr("Trainer ID and Secret ID from the opening blinks, fed by PokeFinderPlus."),
+                     QStringLiteral("xyoras/xy-tid-sid/") };
+        case TimerTemplate::Targets:
+            return { QObject::tr("Two fossils revived on beeps give PokeFinderPlus your Gen 6 seed."),
+                     QStringLiteral("xyoras/seed-finder/#full-search") };
+        case TimerTemplate::Phases:
         case TimerTemplate::Custom:
             break;
         }
@@ -98,6 +104,12 @@ namespace
             return { text, QString() };
         }
         return { text.left(end + 1), text.mid(end + 2) };
+    }
+
+    QString rateText(const FrameRate &f)
+    {
+        const QString text = QStringLiteral("%1 (%2)").arg(QString::fromStdString(f.name), QLocale::c().toString(f.fps, 'f', 4));
+        return f.verified ? text : text + QObject::tr(", unverified");
     }
 
     QString number(double v)
@@ -200,8 +212,7 @@ void MainWindow::buildUi()
 
     // Left: played on + RNG types
     auto *left = new QVBoxLayout;
-    hwBox_ = new QGroupBox(tr("Played on"));
-    auto *hwBox = hwBox_;
+    auto *hwBox = new QGroupBox(tr("Played on"));
     auto *hwLayout = new QVBoxLayout(hwBox);
     hardware_ = new QComboBox;
     customFps_ = new QDoubleSpinBox;
@@ -210,6 +221,9 @@ void MainWindow::buildUi()
     customFps_->setSuffix(tr(" fps"));
     customFps_->setKeyboardTracking(false);
     hwLayout->addWidget(hardware_);
+    fixedRate_ = new QLineEdit;
+    fixedRate_->setEnabled(false);
+    hwLayout->addWidget(fixedRate_);
     hwLayout->addWidget(customFps_);
     left->addWidget(hwBox);
     auto *typeBox = new QGroupBox(tr("RNG"));
@@ -355,12 +369,7 @@ void MainWindow::selectConsole(int index)
     for (const auto &id : c.frameRates)
     {
         const FrameRate *f = FrameRates::find(id);
-        QString label = QStringLiteral("%1 (%2)").arg(QString::fromStdString(f->name), QLocale::c().toString(f->fps, 'f', 4));
-        if (!f->verified)
-        {
-            label += tr(", unverified");
-        }
-        hardware_->addItem(label, QString::fromStdString(id));
+        hardware_->addItem(rateText(*f), QString::fromStdString(id));
         hardware_->setItemData(hardware_->count() - 1, QString::fromStdString(f->source), Qt::ToolTipRole);
     }
     hardware_->addItem(tr("Custom frame rate"), QString::fromLatin1(FrameRates::Custom.data(), qsizetype(FrameRates::Custom.size())));
@@ -472,8 +481,13 @@ void MainWindow::prefill(const RngType &type, TimerPanel *panel)
             {
                 custom->setLayout({ { CustomUnit::Milliseconds, 5000, 0 }, { CustomUnit::Advances, 0, 0 } });
             }
+            std::vector<CustomPhase> defaults; // the section's own targets (Full Search)
+            for (const RngTarget &t : type.sections[size_t(i)].targets)
+            {
+                defaults.push_back({ CustomUnit::Advances, t.frame, 0 });
+            }
             auto targets = store_.continuousTargets.find(key);
-            custom->setPlannedTargets(targets != store_.continuousTargets.end() ? targets->second : std::vector<CustomPhase>());
+            custom->setPlannedTargets(targets != store_.continuousTargets.end() ? targets->second : defaults);
         }
     }
 }
@@ -488,13 +502,24 @@ void MainWindow::selectType(const std::string &id)
     typeId_ = id;
     QSettings().setValue(QStringLiteral("type/%1").arg(QString::fromStdString(t->console)), QString::fromStdString(id));
     stack_->setCurrentWidget(panelFor(*t));
-    hwBox_->setVisible(t->frameRate.empty()); // a fixed frame rate (Crystal VC Celebi) doesn't depend on the console
+    // A type with its own frame rate (Crystal VC Celebi) shows it greyed; the tab's choice stays as it is
+    const FrameRate *fixed = FrameRates::find(t->frameRate);
+    if (fixed)
+    {
+        fixedRate_->setText(rateText(*fixed));
+        fixedRate_->setCursorPosition(0);
+        fixedRate_->setToolTip(QString::fromStdString(fixed->source));
+    }
+    fixedRate_->setVisible(fixed);
+    hardware_->setVisible(!fixed);
+    customFps_->setVisible(!fixed && hardware_->currentData().toString() == QLatin1String(FrameRates::Custom.data()));
     const PageText text = pageText(*t);
     frame_->setPageHeader(consoleIndex_, QString::fromStdString(t->name), text.subtitle);
     frame_->setPageGuide(consoleIndex_, text.guide.isEmpty() ? QString() : GUIDES + text.guide);
     updateNote();
     updateSaveState();
     updatePreview();
+    outputChanged(); // the status bar's fps
 }
 
 void MainWindow::hardwareChanged()
