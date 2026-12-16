@@ -499,7 +499,7 @@ int Gen5Panel::minutesBefore(const Calibrator &calibrator) const
 
 // ---------------------------------------------------------------- Custom
 
-CustomPanel::CustomPanel(Mode mode, QWidget *parent) : TimerPanel(parent), mode_(mode)
+CustomPanel::CustomPanel(Mode mode, QWidget *parent) : TimerPanel(parent), mode_(mode), savedContinuous_(mode == Mode::Targets ? 1 : 0)
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -728,16 +728,18 @@ void CustomPanel::setLayout(const std::vector<CustomPhase> &phases)
 
 Fields CustomPanel::calibration() const
 {
-    return { { "continuous", continuousCalibration_->value() }, { "isContinuous", continuous_->isChecked() ? 1.0 : 0.0 } };
+    const double isContinuous = mode_ == Mode::Free ? (continuous_->isChecked() ? 1.0 : 0.0) : savedContinuous_;
+    return { { "continuous", continuousCalibration_->value() }, { "isContinuous", isContinuous } };
 }
 
 void CustomPanel::setCalibration(const Fields &f)
 {
     loading_ = true;
     continuousCalibration_->setValue(field(f, "continuous", 0));
+    savedContinuous_ = field(f, "isContinuous", mode_ == Mode::Targets ? 1 : 0);
     if (mode_ == Mode::Free)
     {
-        continuous_->setChecked(field(f, "isContinuous", 0) != 0);
+        continuous_->setChecked(savedContinuous_ != 0);
     }
     updateMode();
     loading_ = false;
@@ -968,6 +970,8 @@ TimerPanel *createPanel(const RngType &type)
         return new Gen5Panel;
     case TimerTemplate::Custom:
         return new CustomPanel;
+    case TimerTemplate::Phases:
+        return new CustomPanel(CustomPanel::Mode::Phases);
     case TimerTemplate::Targets:
     {
         auto *panel = new CustomPanel(CustomPanel::Mode::Targets);

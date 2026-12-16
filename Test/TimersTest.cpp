@@ -109,6 +109,7 @@ void TimersTest::frameRates()
     const RngType *celebi = RngTypes::find("crystal-vc-celebi");
     QVERIFY(celebi);
     QCOMPARE(celebi->frameRate, std::string("gbc-vc"));
+    QVERIFY(celebi->timer == TimerTemplate::Phases); // no Continuous box
     Calibrator vc(FrameRates::fps(celebi->frameRate, 0));
     const std::vector<int> frames { 384, 280, 517, 124, 628, 407, 535, 116, 309, 2032 };
     std::vector<CustomPhase> phases;

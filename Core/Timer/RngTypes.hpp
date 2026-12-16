@@ -19,6 +19,7 @@ enum class TimerTemplate
     Gen4Delay, // EonTimer Gen 4: target delay + second, calibrated delay + second
     Gen5, // EonTimer Gen 5 modes
     Custom, // free phases, or continuous (targets added while the timer runs)
+    Phases, // Custom, phases only
     Targets, // Custom, always continuous, with the section's targets already filled in
     XYTid // XY Trainer ID: blink timeline + wait after the 4th step (6genTidSearch method), fed by PokeFinderPlus
 };

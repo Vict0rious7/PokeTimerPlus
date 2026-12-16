@@ -180,6 +180,7 @@ public:
     enum class Mode
     {
         Free, // the Continuous box chooses
+        Phases, // never continuous: no box
         Targets // always continuous: no box
     };
 
@@ -211,6 +212,7 @@ private:
     Mode mode_;
     QStringList targetNames_;
     QCheckBox *continuous_;
+    double savedContinuous_ = 0; // isContinuous as read, given back as is when the mode is fixed
     QStackedWidget *stack_;
     QTableWidget *table_;
     // continuous
