@@ -53,21 +53,20 @@ namespace RngTypes
             { "custom-ds", "ds", "Custom", TimerTemplate::Custom, "custom-ds", one },
             // 3DS
             { "xy-tid", "3ds", "XY TID", TimerTemplate::XYTid, "xy-tid", one },
-            // Gen 6 initial seed from two fossils (PokeFinderPlus Seed Finder (IVs), Full search). X / Y: measured on an original
-            // 2DS and a 3DS XL, and PokeFinderPlus' default beeps. Omega Ruby / Alpha Sapphire: not tried on a console yet.
+            // Gen 6 initial seed from two fossils (PokeFinderPlus Seed Finder (IVs), Full search), one profile for X, Y, Omega
+            // Ruby and Alpha Sapphire. The A that leaves the title screen makes the seed and starts the RNG; Continue doesn't
+            // change anything, so it has no beep. PokeFinderPlus assumes these frames: change both apps together.
             { "full-search",
               "3ds",
               "Full Search",
               TimerTemplate::Targets,
               "full-search",
-              { { "xy",
-                  "X / Y",
-                  "Press Start with A on the HOME Menu, then do each step on its beep.",
-                  { { 720, "Continue" }, { 1800, "First revival" }, { 3000, "Second revival" } } },
-                { "oras",
-                  "Omega Ruby / Alpha Sapphire",
-                  "Start with A on the HOME Menu; beeps not confirmed on a console yet.",
-                  { { 1200, "Continue" }, { 2400, "First revival" }, { 3600, "Second revival" } } } },
+              { { "",
+                  "",
+                  "Start with A on the HOME Menu; no A before the first beep. Omega Ruby and Alpha Sapphire need one A first, to skip "
+                  "the opening. After the title, press Continue when you like, then finish the scientist's dialogue on each revival beep, "
+                  "with no menu in between.",
+                  { { 1000, "Title screen" }, { 2400, "First revival" }, { 3600, "Second revival" } } } },
               "3ds" },
             { "crystal-vc-celebi",
               "3ds",

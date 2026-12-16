@@ -895,9 +895,6 @@ SectionedPanel::SectionedPanel(const std::vector<RngSection> &sections, TimerTem
         connect(p, &TimerPanel::changed, this, &TimerPanel::changed);
         connect(p, &TimerPanel::calibrationEdited, this, &TimerPanel::calibrationEdited);
         connect(p, &TimerPanel::setTargetRequested, this, &TimerPanel::setTargetRequested);
-        connect(p, &TimerPanel::addTargetRequested, this, &TimerPanel::addTargetRequested);
-        connect(p, &TimerPanel::nudgeRequested, this, &TimerPanel::nudgeRequested);
-        connect(p, &TimerPanel::removeLastRequested, this, &TimerPanel::removeLastRequested);
     }
     connect(bar_, &QTabBar::currentChanged, this, [this](int i) {
         stack_->setCurrentIndex(i);

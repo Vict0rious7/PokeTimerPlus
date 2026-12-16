@@ -438,33 +438,28 @@ TimerPanel *MainWindow::panelFor(const RngType &type)
             display_->showLabelled(label, remaining, std::numeric_limits<double>::quiet_NaN());
         });
     }
-    // Continuous targets while running: of the panel itself, or of its current section
-    auto custom = [p] { return qobject_cast<CustomPanel *>(p->current()); };
-    connect(p, &TimerPanel::addTargetRequested, this, [this, custom](double value, bool frames) {
-        if (!controller_->isContinuous() || !custom())
-        {
-            return;
-        }
-        if (!controller_->addTarget(custom()->resolveTarget(calibrator(), value, frames)))
-        {
-            showMessage(tr("That target has already passed."), 4000);
-        }
-        custom()->showTargets(controller_->targets(), calibrator());
-    });
-    connect(p, &TimerPanel::nudgeRequested, this, [this, custom](int frames) {
-        controller_->nudgeLastTarget(frames * calibrator().msPerFrame());
-        if (custom())
-        {
-            custom()->showTargets(controller_->targets(), calibrator());
-        }
-    });
-    connect(p, &TimerPanel::removeLastRequested, this, [this, custom] {
-        controller_->removeLastTarget();
-        if (custom())
-        {
-            custom()->showTargets(controller_->targets(), calibrator());
-        }
-    });
+    if (auto *custom = qobject_cast<CustomPanel *>(p))
+    {
+        connect(custom, &TimerPanel::addTargetRequested, this, [this, custom](double value, bool frames) {
+            if (!controller_->isContinuous())
+            {
+                return;
+            }
+            if (!controller_->addTarget(custom->resolveTarget(calibrator(), value, frames)))
+            {
+                showMessage(tr("That target has already passed."), 4000);
+            }
+            custom->showTargets(controller_->targets(), calibrator());
+        });
+        connect(custom, &TimerPanel::nudgeRequested, this, [this, custom](int frames) {
+            controller_->nudgeLastTarget(frames * calibrator().msPerFrame());
+            custom->showTargets(controller_->targets(), calibrator());
+        });
+        connect(custom, &TimerPanel::removeLastRequested, this, [this, custom] {
+            controller_->removeLastTarget();
+            custom->showTargets(controller_->targets(), calibrator());
+        });
+    }
     return p;
 }
 
