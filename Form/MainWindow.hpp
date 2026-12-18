@@ -46,6 +46,7 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void buildUi();
@@ -111,6 +112,11 @@ private:
     QLabel *outputLabel_;
     QTimer *messageTimer_;
     QLocalServer *server_ = nullptr;
+    // Stretch taps (Field TinyMT): ms from the timer's zero, this run only
+    std::vector<double> taps_;
+    double timerZeroMs_ = 0;
+    bool stretchTapsActive() const;
+    void showTaps();
 };
 
 #endif // MAINWINDOW_HPP

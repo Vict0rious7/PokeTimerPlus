@@ -22,6 +22,8 @@ public:
     explicit ConsoleClockBox(QWidget *parent = nullptr);
     // Notes the clock's time of the timer's start (Clock::nowMs), if the clock is set.
     void setStart(double atMs);
+    // The clock's time at the last start ("HH:MM:SS.mmm"), empty if the clock wasn't set then
+    QString startText() const;
 
 private:
     void refresh();
@@ -31,6 +33,7 @@ private:
     QLabel *time_;
     QLabel *start_; // the help line until the clock is set
     QTimer *timer_;
+    QString startText_;
 };
 
 #endif // CONSOLECLOCKBOX_HPP

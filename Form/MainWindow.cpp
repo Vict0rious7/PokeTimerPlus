@@ -14,6 +14,7 @@
 #include <Core/Timer/FrameRate.hpp>
 #include <Core/Timer/Schedule.hpp>
 #include <Core/Util/Clock.hpp>
+#include <Core/Util/StretchTaps.hpp>
 #include <PokePlusUi/PokePlusUi.hpp>
 #include <QApplication>
 #include <QCloseEvent>
@@ -22,6 +23,7 @@
 #include <QDoubleSpinBox>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -306,6 +308,7 @@ void MainWindow::buildUi()
     setCentralWidget(frame_);
     restyle();
     resize(1080, 640);
+    qApp->installEventFilter(this); // Space as a stretch tap must win over any focused field
 }
 
 void MainWindow::showConsole(int index)
@@ -321,6 +324,7 @@ void MainWindow::showConsole(int index)
 
 void MainWindow::markStart(double timerZeroMs)
 {
+    timerZeroMs_ = timerZeroMs;
     if (console().id == "3ds")
     {
         consoleClock_->setStart(timerZeroMs);
@@ -454,6 +458,10 @@ TimerPanel *MainWindow::panelFor(const RngType &type)
         connect(custom, &TimerPanel::nudgeRequested, this, [this, custom](int frames) {
             controller_->nudgeLastTarget(frames * calibrator().msPerFrame());
             custom->showTargets(controller_->targets(), calibrator());
+        });
+        connect(custom, &TimerPanel::clearTapsRequested, this, [this] {
+            taps_.clear();
+            showTaps();
         });
         connect(custom, &TimerPanel::removeLastRequested, this, [this, custom] {
             controller_->removeLastTarget();
@@ -687,6 +695,47 @@ XYTidPanel *MainWindow::xyPanel() const
     return p ? qobject_cast<XYTidPanel *>(p->current()) : nullptr;
 }
 
+bool MainWindow::stretchTapsActive() const
+{
+    return controller_->isContinuous() && console().id == "3ds";
+}
+
+void MainWindow::showTaps()
+{
+    if (auto *custom = panel() ? qobject_cast<CustomPanel *>(panel()->current()) : nullptr)
+    {
+        custom->showTaps(int(taps_.size()), taps_.empty() ? 0 : taps_.back() / calibrator().msPerFrame());
+    }
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::KeyPress && stretchTapsActive())
+    {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Space && key->modifiers() == Qt::NoModifier)
+        {
+            const double ms = Clock::nowMs() - timerZeroMs_;
+            if (!key->isAutoRepeat() && ms >= 0)
+            {
+                taps_.push_back(ms);
+                showTaps();
+            }
+            return true; // never a stop: the run goes on (Stop: the button or Ctrl+Return)
+        }
+    }
+    if (event->type() == QEvent::ShortcutOverride && stretchTapsActive())
+    {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Space && key->modifiers() == Qt::NoModifier)
+        {
+            event->accept();
+            return true; // no shortcut: the key press itself comes next, and is taken above
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
 void MainWindow::spacePressed()
 {
     XYTidPanel *xy = xyPanel();
@@ -754,6 +803,7 @@ void MainWindow::startStop()
     if (p->current()->isContinuous())
     {
         runPreTimer_ = preTimerMs() > 0;
+        taps_.clear();
         controller_->startContinuous(preTimerMs());
         markStart(Clock::nowMs() + preTimerMs());
         // The targets set before Start (counted from the reset, like the ones added while it runs)
@@ -769,6 +819,7 @@ void MainWindow::startStop()
         if (custom)
         {
             custom->showTargets(controller_->targets(), calibrator());
+            custom->showTaps(0, 0);
         }
         return;
     }
@@ -908,6 +959,37 @@ QByteArray MainWindow::receiveHandoff(const QByteArray &line)
     if (line.startsWith("celebi "))
     {
         return receiveCelebi(line);
+    }
+    // PokeFinderPlus Field TinyMT (Core/Util/StretchTaps.hpp): the stretch taps, and the plan's targets
+    if (line == "taps")
+    {
+        std::vector<double> frames;
+        for (double ms : taps_)
+        {
+            frames.push_back(ms / calibrator().msPerFrame());
+        }
+        auto *clock = consoleClock_->isVisible() ? consoleClock_ : nullptr;
+        const double now = controller_->isRunning() ? (Clock::nowMs() - timerZeroMs_) / calibrator().msPerFrame() : 0;
+        return QByteArray::fromStdString(StretchTaps::tapsLine(clock ? clock->startText().toStdString() : std::string(), now, frames));
+    }
+    if (line.startsWith("targets "))
+    {
+        auto frames = StretchTaps::parseTargets(line.toStdString());
+        auto *custom = panel() ? qobject_cast<CustomPanel *>(panel()->current()) : nullptr;
+        if (!frames)
+        {
+            return "ERROR";
+        }
+        if (!custom || !controller_->isContinuous())
+        {
+            return "BUSY";
+        }
+        for (double f : *frames)
+        {
+            controller_->addTarget(custom->resolveTarget(calibrator(), f, true));
+        }
+        custom->showTargets(controller_->targets(), calibrator());
+        return "OK";
     }
     auto handoff = XYTid::Handoff::fromString(line.toStdString());
     if (!handoff)

@@ -13,6 +13,7 @@ class ConsoleClockTest : public QObject
 private slots:
     void rollover();
     void format();
+    void stretchTapsLines(); // Field TinyMT socket lines (Core/Util/StretchTaps.hpp)
 };
 
 #endif // CONSOLECLOCKTEST_HPP

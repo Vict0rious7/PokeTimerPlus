@@ -78,6 +78,7 @@ signals:
     void addTargetRequested(double value, bool frames); // continuous custom timer
     void nudgeRequested(int frames);
     void removeLastRequested();
+    void clearTapsRequested(); // continuous custom timer: forget the stretch taps
 
 protected:
     static QSpinBox *spin(int min, int max, const QString &suffix = { });
@@ -203,6 +204,7 @@ public:
     double resolveTarget(const Calibrator &calibrator, double value, bool frames) const; // ms from start
     void showTargets(const std::vector<double> &targetsMs, const Calibrator &calibrator); // while running
     void showPlan(const Calibrator &calibrator); // while stopped
+    void showTaps(int count, double lastFrame); // stretch taps of this run (Space)
 
 private:
     void addRow(const CustomPhase &phase);
@@ -222,6 +224,8 @@ private:
     QPushButton *add_;
     QListWidget *targets_;
     QPushButton *minus_, *plus_, *removeLast_;
+    QLabel *taps_;
+    QPushButton *clearTaps_;
     QLineEdit *continuousHit_;
     std::vector<CustomPhase> plan_;
     std::vector<std::pair<double, bool>> typed_; // targets of the current / last run as typed, for Update
