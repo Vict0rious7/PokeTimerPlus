@@ -60,10 +60,17 @@ ConsoleClockBox::ConsoleClockBox(QWidget *parent) :
 
 void ConsoleClockBox::setStart(double atMs)
 {
+    startText_.clear();
     if (clock_.isSynced())
     {
-        start_->setText(tr("Start: %1").arg(QString::fromStdString(ConsoleClock::format(clock_.secondsOfDay(atMs), 3))));
+        startText_ = QString::fromStdString(ConsoleClock::format(clock_.secondsOfDay(atMs), 3));
+        start_->setText(tr("Start: %1").arg(startText_));
     }
+}
+
+QString ConsoleClockBox::startText() const
+{
+    return startText_;
 }
 
 void ConsoleClockBox::refresh()

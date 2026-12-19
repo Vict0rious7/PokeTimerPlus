@@ -27,6 +27,7 @@ add_library(PokeTimerPlusCore STATIC
     Timer/Timers.hpp
     Util/Clock.hpp
     Util/ConsoleClock.hpp
+    Util/StretchTaps.hpp
 )
 
 target_include_directories(PokeTimerPlusCore PRIVATE External/miniaudio)

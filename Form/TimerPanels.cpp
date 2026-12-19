@@ -571,6 +571,15 @@ CustomPanel::CustomPanel(Mode mode, QWidget *parent) : TimerPanel(parent), mode_
     nudge->addWidget(removeLast_);
     nudge->addStretch();
     contLayout->addLayout(nudge);
+    // Field TinyMT (Gen 6): Space notes each stretch while it runs; PokeFinderPlus reads them over the socket
+    auto *tapsRow = new QHBoxLayout;
+    taps_ = new QLabel;
+    clearTaps_ = new QPushButton(tr("Clear taps"));
+    tapsRow->addWidget(taps_, 1);
+    tapsRow->addWidget(clearTaps_);
+    contLayout->addLayout(tapsRow);
+    connect(clearTaps_, &QPushButton::clicked, this, [this] { emit clearTapsRequested(); });
+    showTaps(0, 0);
     stack_->addWidget(contBox);
 
     // Stopped: the target goes into the plan (kept for every start). Running: into this run only.
@@ -666,6 +675,13 @@ void CustomPanel::setRunning(bool running)
         target_->setFocus();
         target_->selectAll();
     }
+}
+
+void CustomPanel::showTaps(int count, double lastFrame)
+{
+    taps_->setText(count == 0 ? tr("Stretch taps (Space while it runs): none")
+                              : tr("Stretch taps: %1, last at frame %2").arg(count).arg(QString::number(lastFrame, 'f', 1)));
+    clearTaps_->setEnabled(count > 0);
 }
 
 bool CustomPanel::isContinuous() const
