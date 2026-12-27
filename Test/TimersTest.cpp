@@ -101,6 +101,7 @@ void TimersTest::frameRates()
     QCOMPARE(FrameRates::fps("gba", 0), 59.7275);
     QCOMPARE(FrameRates::fps("nds-slot1", 0), 59.8261);
     QCOMPARE(FrameRates::fps("nds-slot2", 0), 59.6555);
+    QCOMPARE(FrameRates::fps("3ds", 0), 59.8326); // measured, not Citra's 59.834
     QCOMPARE(FrameRates::fps("custom", 61.5), 61.5);
     QCOMPARE(FrameRates::fps("unknown-id", 42.0), 42.0);
     // Crystal VC Celebi: fixed GBC VC rate whatever the 3DS "Played on"; phases from PokeFinderPlus come as frames and give the
