@@ -63,7 +63,7 @@ void StoreTest::fullSearch()
     QCOMPARE(t->console, std::string("3ds")); // the 3DS clock shows there
     QVERIFY(t->timer == TimerTemplate::Targets);
     QCOMPARE(t->frameRate, std::string("3ds")); // the beeps are counted at the native rate, whatever Played on says
-    QCOMPARE(FrameRates::fps(t->frameRate, 0), 59.834);
+    QCOMPARE(FrameRates::fps(t->frameRate, 0), 59.8326);
     QCOMPARE(t->sections.size(), size_t(1)); // the same beeps for X, Y, Omega Ruby and Alpha Sapphire
     QCOMPARE(RngTypes::calibrationKey(*t, t->sections[0]), std::string("full-search"));
     const auto &targets = t->sections[0].targets; // PokeFinderPlus: SeedSearcher6::TITLE_BEEP and the Seed Finder's beeps

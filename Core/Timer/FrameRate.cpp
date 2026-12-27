@@ -18,7 +18,9 @@ namespace FrameRates
             { "nds-slot1", "DS game on DS / DSi / 3DS", 59.8261, "DS native (EonTimer, FlowTimer)", true },
             { "open-agb-firm", "GBA on 3DS (open_agb_firm)", 59.6555, "retailrng: use NDS slot 2", false },
             { "gbi", "Game Boy Interface (GameCube)", 59.7275, "retailrng: identical to a real GBA", false },
-            { "3ds", "3DS game (native)", 59.834, "Citra's measured 3DS refresh rate", false },
+            // Up to 0.3.2: 59.834 (Citra), a frame off every 12 minutes on a real console
+            { "3ds", "3DS game (native)", 59.8326, "Measured on a retail 2DS (Pokemon X, 2026-12-27) against this app's beeps, three films",
+              true },
             { "gbc-vc", "GBC Virtual Console", 59.8312, "Crystal VC emulator's frame rate (PokeFinderPlus Celebi research, retail 2026-11-30)",
               true },
             { "switch-frlg", "Switch: FireRed / LeafGreen", 119.445, "Mystic Timer constant (2026-07-28), unexplained", false },
