@@ -30,6 +30,7 @@ namespace PokePlus
     class Frame;
 }
 class ConsoleClockBox;
+class Gen5Panel;
 class TimerController;
 class TimerDisplay;
 class TimerPanel;
@@ -68,9 +69,13 @@ private:
     void setRunningUi(bool running);
     void markStart(double timerZeroMs); // the 3DS / PokeGear clock notes the time of the timer's zero (the reset)
     XYTidPanel *xyPanel() const; // the current panel if it is XY TID
+    Gen5Panel *gen5Panel() const; // the current panel if it is the Gen 5 one
+    void showNextTarget(); // Gen 5: the next target of PokeFinderPlus' list on the DS clock
     void listen(); // PokeFinderPlus' "Send to PokeTimerPlus"
     QByteArray receiveHandoff(const QByteArray &line);
     QByteArray receiveCelebi(const QByteArray &line); // PokeFinderPlus Gen 2 Celebi phases
+    QByteArray receiveClockTargets(const QByteArray &line); // PokeFinderPlus Gen 5 targets, for the DS clock
+    void selectPage(const char *consoleId, const char *typeId);
     void calibrate();
     void setTarget();
     void finished();
@@ -107,6 +112,8 @@ private:
     QLabel *saveState_;
     TimerDisplay *display_;
     ConsoleClockBox *consoleClock_;
+    ConsoleClockBox *dsClock_;
+    QTimer *nextTargetTimer_;
     QPushButton *updateButton_;
     QPushButton *startButton_;
     QLabel *outputLabel_;

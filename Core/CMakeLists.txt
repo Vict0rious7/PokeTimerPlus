@@ -26,6 +26,7 @@ add_library(PokeTimerPlusCore STATIC
     Timer/Timers.cpp
     Timer/Timers.hpp
     Util/Clock.hpp
+    Util/ClockTargets.hpp
     Util/ConsoleClock.hpp
     Util/StretchTaps.hpp
 )

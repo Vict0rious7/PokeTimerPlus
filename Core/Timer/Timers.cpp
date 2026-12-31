@@ -5,6 +5,7 @@
 
 #include "Timers.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace Timers
@@ -37,6 +38,22 @@ namespace Timers
     std::vector<double> secondPhases(const Calibrator &calibrator, int targetSecond, double calibration)
     {
         return { toMinimumLength(targetSecond * 1000 + calibration + 200, calibrator.minimumLength()) };
+    }
+
+    double clockPhase(double secondsToTarget, double calibration)
+    {
+        return secondsToTarget * 1000 + calibration + 200; // the same offsets as secondPhases
+    }
+
+    double clockLead(const Calibrator &calibrator, double calibration)
+    {
+        return std::max(0.0, calibrator.minimumLength() - calibration - 200) / 1000;
+    }
+
+    double clockSecondCalibration(int targetSecond, int secondHit)
+    {
+        const int late = ((secondHit - targetSecond) % 60 + 60) % 60;
+        return secondCalibration(targetSecond, targetSecond + (late > 30 ? late - 60 : late));
     }
 
     double secondCalibration(int targetSecond, int secondHit)
@@ -175,7 +192,7 @@ namespace Timers
             return enhancedEntralinkPhases(calibrator, targets.targetDelay, targets.targetSecond, targets.targetAdvances, c, ec,
                                            calibration.frame);
         }
-        return {};
+        return { };
     }
 
     Gen5Calibration gen5Calibrate(const Calibrator &calibrator, const Gen5Targets &t, const Gen5Calibration &calibration,
