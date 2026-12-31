@@ -22,6 +22,7 @@
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
+#include <QFile>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -986,6 +987,25 @@ void MainWindow::listen()
             server_->listen(name);
         }
     }
+#ifdef Q_OS_UNIX
+    // Another copy open at the same time (an older build) deletes the socket file when it quits, even once this one has
+    // taken it over: this one would go on listening where nobody finds it. Then it puts its own back.
+    auto *check = new QTimer(this);
+    check->setInterval(2000);
+    connect(check, &QTimer::timeout, this, [this, name] {
+        if (!server_->isListening() || !QFile::exists(server_->fullServerName()))
+        {
+            QLocalSocket probe;
+            probe.connectToServer(name);
+            if (!probe.waitForConnected(100)) // a copy that answers keeps it
+            {
+                server_->close();
+                server_->listen(name);
+            }
+        }
+    });
+    check->start();
+#endif
     connect(server_, &QLocalServer::newConnection, this, [this] {
         while (QLocalSocket *socket = server_->nextPendingConnection())
         {
