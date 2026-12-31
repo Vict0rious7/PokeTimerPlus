@@ -3,6 +3,7 @@
  */
 
 #include "AudioTest.hpp"
+#include "ClockTargetsTest.hpp"
 #include "ConsoleClockTest.hpp"
 #include "ScheduleTest.hpp"
 #include "StoreTest.hpp"
@@ -37,6 +38,10 @@ int main(int argc, char *argv[])
     }
     {
         ConsoleClockTest test;
+        status |= QTest::qExec(&test, argc, argv);
+    }
+    {
+        ClockTargetsTest test;
         status |= QTest::qExec(&test, argc, argv);
     }
     return status;

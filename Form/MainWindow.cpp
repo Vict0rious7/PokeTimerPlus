@@ -14,6 +14,7 @@
 #include <Core/Timer/FrameRate.hpp>
 #include <Core/Timer/Schedule.hpp>
 #include <Core/Util/Clock.hpp>
+#include <Core/Util/ClockTargets.hpp>
 #include <Core/Util/StretchTaps.hpp>
 #include <PokePlusUi/PokePlusUi.hpp>
 #include <QApplication>
@@ -264,8 +265,15 @@ void MainWindow::buildUi()
     display_ = new TimerDisplay;
     timerLayout->addWidget(display_);
     right->addWidget(timerBox, 1);
-    consoleClock_ = new ConsoleClockBox;
+    consoleClock_ = new ConsoleClockBox(ConsoleClockBox::Kind::ThreeDS);
     right->addWidget(consoleClock_);
+    dsClock_ = new ConsoleClockBox(ConsoleClockBox::Kind::DS);
+    right->addWidget(dsClock_);
+    connect(dsClock_, &ConsoleClockBox::synced, this, &MainWindow::showNextTarget);
+    nextTargetTimer_ = new QTimer(this);
+    nextTargetTimer_->setInterval(200);
+    connect(nextTargetTimer_, &QTimer::timeout, this, &MainWindow::showNextTarget);
+    nextTargetTimer_->start();
     auto *buttons = new QHBoxLayout;
     updateButton_ = new QPushButton(tr("Update"));
     updateButton_->setToolTip(tr("Enter what you hit in the \"Hit\" fields, then Update: the calibration is corrected."));
@@ -524,6 +532,7 @@ void MainWindow::selectType(const std::string &id)
     const PageText text = pageText(*t);
     frame_->setPageHeader(consoleIndex_, QString::fromStdString(t->name), text.subtitle);
     frame_->setPageGuide(consoleIndex_, text.guide.isEmpty() ? QString() : GUIDES + text.guide);
+    dsClock_->setVisible(t->timer == TimerTemplate::Gen5);
     updateNote();
     updateSaveState();
     updatePreview();
@@ -687,6 +696,21 @@ void MainWindow::updatePreview()
     const auto phases = withPreTimer(p->current()->phases(cal), preTimerMs());
     display_->showPhases(phases.empty() ? 0 : phases[0], phases.size() > 1 ? phases[1] : std::numeric_limits<double>::quiet_NaN());
     display_->setMinutesBefore(p->current()->minutesBefore(cal));
+    showNextTarget();
+}
+
+Gen5Panel *MainWindow::gen5Panel() const
+{
+    TimerPanel *p = panel();
+    return p ? qobject_cast<Gen5Panel *>(p->current()) : nullptr;
+}
+
+void MainWindow::showNextTarget()
+{
+    if (Gen5Panel *gen5 = gen5Panel(); gen5 && gen5->hasTargets())
+    {
+        gen5->showNext(calibrator(), dsClock_->time(Clock::nowMs()));
+    }
 }
 
 XYTidPanel *MainWindow::xyPanel() const
@@ -823,6 +847,27 @@ void MainWindow::startStop()
         }
         return;
     }
+    if (Gen5Panel *gen5 = gen5Panel(); gen5 && gen5->hasTargets())
+    {
+        // The beeps are placed on the DS clock, whenever Start is pressed: no pre-timer
+        const auto now = dsClock_->time(Clock::nowMs());
+        if (!now)
+        {
+            showMessage(tr("Set the DS clock first."), 6000);
+            return;
+        }
+        const auto aimed = gen5->aim(calibrator(), *now);
+        if (aimed.empty())
+        {
+            showMessage(tr("No target left in the list."), 6000);
+            return;
+        }
+        runPreTimer_ = false;
+        controller_->start(aimed);
+        markStart(Clock::nowMs());
+        setRunningUi(true);
+        return;
+    }
     const auto phases = p->current()->phases(calibrator());
     if (phases.empty())
     {
@@ -922,21 +967,23 @@ void MainWindow::outputChanged()
 
 void MainWindow::listen()
 {
-    if (qEnvironmentVariableIsSet("POKETIMERPLUS_SANDBOX"))
+    // Development aid: POKETIMERPLUS_SOCKET=<name>, another socket than the app in use
+    const QString name = qEnvironmentVariable("POKETIMERPLUS_SOCKET", QString::fromLatin1(XYTid::SOCKET_NAME));
+    if (qEnvironmentVariableIsSet("POKETIMERPLUS_SANDBOX") && !qEnvironmentVariableIsSet("POKETIMERPLUS_SOCKET"))
     {
         return; // a test build never takes the socket from the app in use
     }
     server_ = new QLocalServer(this);
     server_->setSocketOptions(QLocalServer::UserAccessOption);
-    if (!server_->listen(QString::fromLatin1(XYTid::SOCKET_NAME)))
+    if (!server_->listen(name))
     {
         // A crashed instance can leave the socket file behind (Unix); a running one keeps it
         QLocalSocket probe;
-        probe.connectToServer(QString::fromLatin1(XYTid::SOCKET_NAME));
+        probe.connectToServer(name);
         if (!probe.waitForConnected(300))
         {
-            QLocalServer::removeServer(QString::fromLatin1(XYTid::SOCKET_NAME));
-            server_->listen(QString::fromLatin1(XYTid::SOCKET_NAME));
+            QLocalServer::removeServer(name);
+            server_->listen(name);
         }
     }
     connect(server_, &QLocalServer::newConnection, this, [this] {
@@ -959,6 +1006,10 @@ QByteArray MainWindow::receiveHandoff(const QByteArray &line)
     if (line.startsWith("celebi "))
     {
         return receiveCelebi(line);
+    }
+    if (line.startsWith("clock-targets "))
+    {
+        return receiveClockTargets(line);
     }
     // PokeFinderPlus Field TinyMT (Core/Util/StretchTaps.hpp): the stretch taps, and the plan's targets
     if (line == "taps")
@@ -1118,6 +1169,63 @@ QByteArray MainWindow::receiveCelebi(const QByteArray &line)
         activateWindow();
     }
     return "OK";
+}
+
+// PokeFinderPlus Gen 5 Wild / Static: targets with a date and time (Core/Util/ClockTargets.hpp). They replace the list of the
+// BW / B2W2 page, also while it aims at a target of the old one. Nothing starts: Space aims at the next target.
+QByteArray MainWindow::receiveClockTargets(const QByteArray &line)
+{
+    auto targets = ClockTargets::parse(std::string_view(line.constData(), size_t(line.size())));
+    if (!targets)
+    {
+        return "ERROR";
+    }
+    if (controller_->isRunning())
+    {
+        Gen5Panel *gen5 = gen5Panel();
+        if (!gen5 || !gen5->hasTargets())
+        {
+            return "BUSY";
+        }
+        gen5->setTargets(std::move(*targets));
+        return "OK";
+    }
+    selectPage("ds", "bw");
+    Gen5Panel *gen5 = gen5Panel();
+    if (!gen5)
+    {
+        return "ERROR";
+    }
+    const int count = int(targets->size());
+    gen5->setTargets(std::move(*targets));
+    showMessage(tr("%n target(s) from PokeFinderPlus.", nullptr, count), 6000);
+    // Space must start the timer, not press a field that had the focus
+    if (QWidget *focus = focusWidget())
+    {
+        focus->clearFocus();
+    }
+    raise();
+    activateWindow();
+    return "OK";
+}
+
+void MainWindow::selectPage(const char *consoleId, const char *typeId)
+{
+    const auto &list = RngTypes::consoles();
+    for (int i = 0; i < int(list.size()); i++)
+    {
+        if (list[size_t(i)].id == consoleId)
+        {
+            frame_->setCurrentIndex(i);
+        }
+    }
+    for (int row = 0; row < types_->count(); row++)
+    {
+        if (types_->item(row)->data(Qt::UserRole).toString() == QLatin1String(typeId))
+        {
+            types_->setCurrentRow(row);
+        }
+    }
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)

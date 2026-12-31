@@ -10,6 +10,7 @@
 #include <Core/Timer/Calibrator.hpp>
 #include <Core/Timer/RngTypes.hpp>
 #include <Core/Timer/Timers.hpp>
+#include <Core/Util/ClockTargets.hpp>
 #include <QWidget>
 #include <map>
 #include <optional>
@@ -19,6 +20,7 @@ class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QFormLayout;
+class QGroupBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -150,7 +152,9 @@ private:
     QLineEdit *delayHit_;
 };
 
-// EonTimer Gen 5. Fields: calibration, entralink, frame
+// EonTimer Gen 5. Fields: calibration, entralink, frame.
+// PokeTimerPlus: a list of targets sent by PokeFinderPlus takes the place of Target second (Standard mode). Start then aims at
+// the next one that can be reached on the DS clock.
 class Gen5Panel : public TimerPanel
 {
     Q_OBJECT
@@ -161,16 +165,34 @@ public:
     std::vector<double> phases(const Calibrator &calibrator) const override;
     bool calibrate(const Calibrator &calibrator) override;
     int minutesBefore(const Calibrator &calibrator) const override;
+    void setRunning(bool running) override;
+
+    void setTargets(std::vector<ClockTargets::Target> targets); // a new list, in Standard mode; an empty one clears it
+    bool hasTargets() const; // a list is loaded and used
+    // The next target on a clock at now (ClockTargets time); nullopt = the clock isn't set
+    void showNext(const Calibrator &calibrator, std::optional<double> now);
+    // Aims at the next target: its phase from now, empty if none is left
+    std::vector<double> aim(const Calibrator &calibrator, double now);
 
 private:
     Gen5Targets targets() const;
     Gen5Calibration cal() const;
     void updateRows();
+    size_t nextTarget(const Calibrator &calibrator, double now) const;
+    void showTarget(const ClockTargets::Target *target);
     QFormLayout *form_;
     QComboBox *mode_;
     QSpinBox *targetDelay_, *targetSecond_, *targetAdvances_, *calibration_, *entralink_;
     QDoubleSpinBox *frame_;
     QLineEdit *delayHit_, *secondHit_, *advancesHit_;
+    // The list from PokeFinderPlus
+    ClockTargets::Queue queue_;
+    std::optional<ClockTargets::Target> aimed_; // the last target aimed at: what Second hit is compared with
+    size_t shown_ = 0; // the target Skip passes over
+    bool running_ = false;
+    QGroupBox *list_;
+    QLabel *listState_, *listTime_, *listButtons_, *listDetails_, *listThen_, *listAimed_;
+    QPushButton *skip_, *clear_;
 };
 
 // Free phases, or continuous (the clock runs; targets set before Start, more added on the fly). Fields: continuous (ms)

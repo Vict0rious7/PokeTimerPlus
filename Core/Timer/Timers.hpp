@@ -27,6 +27,12 @@ namespace Timers
     // ---- building blocks
     std::vector<double> secondPhases(const Calibrator &calibrator, int targetSecond, double calibration);
     double secondCalibration(int targetSecond, int secondHit);
+    // PokeTimerPlus: secondPhases for a target on a synced clock, that many seconds away. Shorter than the minimum length =
+    // too close (no whole minutes added: that would be another seed).
+    double clockPhase(double secondsToTarget, double calibration);
+    double clockLead(const Calibrator &calibrator, double calibration); // seconds: the closest target that can be reached
+    // secondCalibration when the second hit may be across the minute (target 59, hit 0): the nearest way round
+    double clockSecondCalibration(int targetSecond, int secondHit);
 
     std::vector<double> delayPhases(const Calibrator &calibrator, int targetDelay, int targetSecond, double calibration);
     double delayCalibration(const Calibrator &calibrator, int targetDelay, int delayHit);

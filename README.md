@@ -31,13 +31,19 @@
 - Custom, continuous mode: start the clock, then type each target (frames or ms) when you know it. Beeps end on it. Targets typed before Start are kept for every start (and saved with **Save to profile**); targets typed while it runs are for that run only. −1 / +1 frame and Remove last while it runs, a calibration applied to every target, and Hit on the last one.
 - Gen 3 Variable Target: type the frame while the timer runs.
 
+**DS clock and targets from PokeFinderPlus** (DS tab, BW / B2W2)
+- Set the DS clock once: type the time the DS shows, press **Minute changed** as its minute ticks over.
+- In PokeFinderPlus' Gen 5 Wild or Static searcher, right-click the results → **Send Selected** or **Send All to PokeTimerPlus** (up to 100,000 rows). The page then shows the next target that can still be reached, with its buttons, advance and Timer0.
+- Press Start (Space) whenever you are ready: the beeps are placed on the DS clock, with your calibration (no pre-timer). A target closer than **Settings → Minimum length** is passed over, **Skip** passes over one you don't want, and after a miss the next one is already there. *Second hit* corrects the calibration from the last target aimed at.
+- **Clear list** goes back to a typed target second, which works without the DS clock.
+
 **3DS clock / PokeGear clock (VC Crystal)** (3DS tab, under the timer)
 - The 3DS's time (or Crystal VC's PokeGear time) to the tenth of a second, for any game (X / Y boot times for the Gen 6 seed search, Crystal VC Celebi…), running apart from the timers. Type the HH:MM the clock shows and press **Minute changed** as its minute ticks over; it's as exact as that press.
 - Every Start notes the clock's time of the timer's zero (after the pre-timer, if it's on), to the ms: select it to copy it.
 
 **Comfort**
 - Beep count, interval and sound, and an optional screen flash on each beep.
-- **Pre-timer** (Settings, off by default): a countdown before every timer except XY TID. Press Start, then reset (or confirm the clock) on its last beep. With it off, press Start at the moment you reset. Targets and saved calibrations count from the reset either way.
+- **Pre-timer** (Settings, off by default): a countdown before every timer except XY TID and the targets on the DS clock. Press Start, then reset (or confirm the clock) on its last beep. With it off, press Start at the moment you reset. Targets and saved calibrations count from the reset either way.
 - The Poke*Plus look ([PokePlusUi](https://github.com/Vict0rious7/PokePlusUi): Ember palette, Automatic / Dark / Light). The header shows the RNG you picked, one line on what it does and a **Guide ↗** link to its PokeGuidePlus page; **Settings…** sits at the right of the status bar (also ⌘, on a Mac, Ctrl+, elsewhere).
 - Decimals always use a dot, whatever the system region.
 
@@ -73,6 +79,7 @@ Saved calibrations: `~/Library/Application Support/PokeTimerPlus/PokeTimerPlus/c
 - `Core/` (no Qt)
   - `Timer/`: frame rates, EonTimer's timer maths, beep schedule (with flowing targets).
   - `Audio/`: the output stream (miniaudio, always open) and `BeepMixer` (beeps at exact sample positions, stalls and clock drift corrected).
+  - `Util/ClockTargets`: Gen 5 targets with a date and time (identical copy of PokeFinderPlus' file).
   - `Gen6/XYTid`: XY TID blink timeline (identical copy of PokeFinderPlus' file).
   - `Timer/RngTypes`: the RNG types per console tab (GB/GBA, DS, 3DS, Switch) and the frame rates each console offers.
   - `Profile/`: saved calibrations ("Save to profile"), one per RNG type / egg section, JSON.
@@ -84,7 +91,7 @@ Saved calibrations: `~/Library/Application Support/PokeTimerPlus/PokeTimerPlus/c
 
 ## Development aids
 
-`POKETIMERPLUS_SCREENSHOT=<png>` saves the window and quits (`POKETIMERPLUS_SCREENSHOT_SETTINGS=<png>`: the Settings dialog); `POKETIMERPLUS_AUTOSTART=<ms>` clicks Start after that delay. `POKETIMERPLUS_SANDBOX=1` keeps its own settings and calibrations (organisation `PokeTimerPlus-sandbox`) and doesn't listen to PokeFinderPlus, to test a build next to the app in use.
+`POKETIMERPLUS_SCREENSHOT=<png>` saves the window and quits (`POKETIMERPLUS_SCREENSHOT_SETTINGS=<png>`: the Settings dialog); `POKETIMERPLUS_AUTOSTART=<ms>` clicks Start after that delay. `POKETIMERPLUS_SANDBOX=1` keeps its own settings and calibrations (organisation `PokeTimerPlus-sandbox`) and doesn't listen to PokeFinderPlus, to test a build next to the app in use (`POKETIMERPLUS_SOCKET=<name>` makes it listen on another socket; PokeFinderPlus reads the same variable for its Gen 5 targets).
 
 ## Licence and credits
 

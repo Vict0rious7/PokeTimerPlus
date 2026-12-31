@@ -17,8 +17,7 @@ public:
     // At atMs (Clock::nowMs), the console showing hour:minute ticked over to the next minute (seconds = 0).
     void syncRollover(int hour, int minute, double atMs)
     {
-        const int next = ((hour * 60 + minute + 1) % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY;
-        baseSeconds_ = next * 60.0;
+        baseSeconds_ = (hour * 60 + minute + 1) * 60.0; // 23:59 -> 86400: midnight of the next day
         atMs_ = atMs;
         synced_ = true;
     }
@@ -28,10 +27,16 @@ public:
         return synced_;
     }
 
+    // Seconds since 00:00 of the day the console showed at the sync: goes on past 86400 on later days.
+    double secondsSinceSyncDay(double nowMs) const
+    {
+        return baseSeconds_ + (nowMs - atMs_) / 1000.0;
+    }
+
     // Seconds since the console's midnight, in [0, 86400).
     double secondsOfDay(double nowMs) const
     {
-        double s = std::fmod(baseSeconds_ + (nowMs - atMs_) / 1000.0, SECONDS_PER_DAY);
+        double s = std::fmod(secondsSinceSyncDay(nowMs), SECONDS_PER_DAY);
         return s < 0 ? s + SECONDS_PER_DAY : s;
     }
 
@@ -51,7 +56,6 @@ public:
     }
 
 private:
-    static constexpr int MINUTES_PER_DAY = 24 * 60;
     static constexpr double SECONDS_PER_DAY = 86400.0;
     double baseSeconds_ = 0;
     double atMs_ = 0;

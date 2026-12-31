@@ -6,10 +6,12 @@
 #include "XYTidPanel.hpp"
 
 #include <Core/Timer/FrameRate.hpp>
+#include <PokePlusUi/Widgets.hpp>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QDoubleValidator>
+#include <QFontDatabase>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -24,6 +26,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 // ---------------------------------------------------------------- base
@@ -378,12 +381,73 @@ int Gen4DelayPanel::minutesBefore(const Calibrator &calibrator) const
 
 // ---------------------------------------------------------------- Gen 5
 
+namespace
+{
+    // "Maractus · Advance 1 · Timer0 C74"
+    QString targetDetails(const ClockTargets::Target &t)
+    {
+        QStringList parts;
+        if (!t.pokemon.empty())
+        {
+            parts << QString::fromStdString(t.pokemon);
+        }
+        parts << QObject::tr("Advance %1").arg(t.advance);
+        if (t.ivAdvance > 0)
+        {
+            parts << QObject::tr("IV advance %1").arg(t.ivAdvance);
+        }
+        parts << QObject::tr("Timer0 %1").arg(QString::number(t.timer0, 16).toUpper());
+        return parts.join(QStringLiteral(" · "));
+    }
+}
+
 Gen5Panel::Gen5Panel(QWidget *parent) : TimerPanel(parent)
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(group(tr("Timer"), form_));
+
+    list_ = new QGroupBox(tr("Targets from PokeFinderPlus"));
+    auto *listLayout = new QVBoxLayout(list_);
+    listState_ = new QLabel;
+    listTime_ = new QLabel;
+    QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    mono.setPointSize(24);
+    mono.setBold(true);
+    listTime_->setFont(mono);
+    listButtons_ = new QLabel;
+    QFont bold = listButtons_->font();
+    bold.setBold(true);
+    bold.setPointSizeF(bold.pointSizeF() * 1.2);
+    listButtons_->setFont(bold);
+    listButtons_->setWordWrap(true);
+    listDetails_ = new QLabel;
+    listDetails_->setWordWrap(true);
+    listThen_ = PokePlus::note(QString());
+    listAimed_ = PokePlus::note(QString());
+    for (QLabel *label : { listState_, listTime_, listButtons_, listDetails_, listThen_, listAimed_ })
+    {
+        listLayout->addWidget(label);
+    }
+    auto *listRow = new QHBoxLayout;
+    skip_ = new QPushButton(tr("Skip"));
+    skip_->setToolTip(tr("Pass over this target"));
+    clear_ = new QPushButton(tr("Clear list"));
+    clear_->setToolTip(tr("Back to a typed target second"));
+    for (QPushButton *button : { skip_, clear_ })
+    {
+        button->setFocusPolicy(Qt::NoFocus); // Space stays the timer's Start / Stop
+        listRow->addWidget(button);
+    }
+    listRow->addStretch();
+    listLayout->addLayout(listRow);
+    layout->addWidget(list_);
     layout->addStretch();
+    connect(skip_, &QPushButton::clicked, this, [this] {
+        queue_.skip(shown_);
+        emit changed();
+    });
+    connect(clear_, &QPushButton::clicked, this, [this] { setTargets({ }); });
 
     mode_ = new QComboBox;
     for (Gen5Mode m : { Gen5Mode::Standard, Gen5Mode::CGear, Gen5Mode::Entralink, Gen5Mode::EntralinkPlus })
@@ -431,6 +495,8 @@ void Gen5Panel::updateRows()
     const bool entralink = m == Gen5Mode::Entralink || m == Gen5Mode::EntralinkPlus;
     const bool plus = m == Gen5Mode::EntralinkPlus;
     form_->setRowVisible(targetDelay_, delay);
+    form_->setRowVisible(targetSecond_, !hasTargets());
+    list_->setVisible(hasTargets());
     form_->setRowVisible(targetAdvances_, plus);
     form_->setRowVisible(entralink_, entralink);
     form_->setRowVisible(frame_, plus);
@@ -467,7 +533,7 @@ void Gen5Panel::setCalibration(const Fields &f)
 std::vector<double> Gen5Panel::phases(const Calibrator &calibrator) const
 {
     const Gen5Targets t = targets();
-    if (t.mode != Gen5Mode::Standard && t.targetDelay == 0)
+    if (hasTargets() || (t.mode != Gen5Mode::Standard && t.targetDelay == 0)) // the list's targets: aim()
     {
         return { };
     }
@@ -482,7 +548,19 @@ bool Gen5Panel::calibrate(const Calibrator &calibrator)
     {
         return false;
     }
-    Gen5Calibration after = Timers::gen5Calibrate(calibrator, targets(), cal(), hits);
+    Gen5Calibration after = cal();
+    if (hasTargets())
+    {
+        if (!hits.second || !aimed_)
+        {
+            return false;
+        }
+        after.calibration += calibrator.calibrateToDelays(Timers::clockSecondCalibration(int(aimed_->time % 60), *hits.second));
+    }
+    else
+    {
+        after = Timers::gen5Calibrate(calibrator, targets(), cal(), hits);
+    }
     calibration_->setValue(after.calibration);
     entralink_->setValue(after.entralink);
     frame_->setValue(after.frame);
@@ -494,7 +572,101 @@ bool Gen5Panel::calibrate(const Calibrator &calibrator)
 
 int Gen5Panel::minutesBefore(const Calibrator &calibrator) const
 {
-    return Timers::gen5MinutesBeforeTarget(calibrator, targets());
+    return hasTargets() ? -1 : Timers::gen5MinutesBeforeTarget(calibrator, targets());
+}
+
+void Gen5Panel::setRunning(bool running)
+{
+    running_ = running;
+    mode_->setEnabled(!running);
+    skip_->setEnabled(!running);
+    clear_->setEnabled(!running);
+}
+
+void Gen5Panel::setTargets(std::vector<ClockTargets::Target> targets)
+{
+    if (!targets.empty())
+    {
+        mode_->setCurrentIndex(mode_->findData(int(Gen5Mode::Standard)));
+    }
+    queue_.set(std::move(targets));
+    updateRows();
+    emit changed();
+}
+
+bool Gen5Panel::hasTargets() const
+{
+    return !queue_.empty() && Gen5Mode(mode_->currentData().toInt()) == Gen5Mode::Standard;
+}
+
+size_t Gen5Panel::nextTarget(const Calibrator &calibrator, double now) const
+{
+    return queue_.next(now + Timers::clockLead(calibrator, calibrator.calibrateToMilliseconds(calibration_->value())));
+}
+
+std::vector<double> Gen5Panel::aim(const Calibrator &calibrator, double now)
+{
+    const size_t next = nextTarget(calibrator, now);
+    if (next >= queue_.all().size())
+    {
+        return { };
+    }
+    aimed_ = queue_.all()[next];
+    showTarget(&*aimed_);
+    listState_->setText(tr("Aiming at"));
+    listThen_->clear();
+    listAimed_->clear();
+    return { Timers::clockPhase(double(aimed_->time) - now, calibrator.calibrateToMilliseconds(calibration_->value())) };
+}
+
+void Gen5Panel::showTarget(const ClockTargets::Target *target)
+{
+    listTime_->setText(target ? QString::fromStdString(ClockTargets::timeText(target->time)) : QStringLiteral("--:--:--"));
+    listButtons_->setText(target ? QString::fromStdString(target->buttons) : QString());
+    listDetails_->setText(target ? targetDetails(*target) : QString());
+}
+
+void Gen5Panel::showNext(const Calibrator &calibrator, std::optional<double> now)
+{
+    if (running_ || !hasTargets())
+    {
+        return; // running: the target aimed at stays
+    }
+    const auto &all = queue_.all();
+    listAimed_->setText(aimed_ ? tr("Last aimed: %1 · %2 · %3")
+                                     .arg(QString::fromStdString(ClockTargets::timeText(aimed_->time)),
+                                          QString::fromStdString(aimed_->buttons), targetDetails(*aimed_))
+                               : QString());
+    shown_ = now ? nextTarget(calibrator, *now) : all.size();
+    skip_->setEnabled(shown_ < all.size());
+    if (shown_ >= all.size())
+    {
+        showTarget(nullptr);
+        listState_->setText(now ? tr("No target left in the list.") : tr("%1 targets. Set the DS clock to aim at them.").arg(all.size()));
+        const std::int64_t last = all.back().time;
+        listThen_->setText(
+            now ? tr("It ends on %1 at %2.")
+                      .arg(QString::fromStdString(ClockTargets::dateText(last)), QString::fromStdString(ClockTargets::timeText(last)))
+                : QString());
+        return;
+    }
+    const ClockTargets::Target &next = all[shown_];
+    showTarget(&next);
+    const auto wait = qint64(std::ceil(double(next.time) - *now));
+    const QString in = wait >= 3600
+        ? QStringLiteral("%1:%2:%3").arg(wait / 3600).arg(wait / 60 % 60, 2, 10, QLatin1Char('0')).arg(wait % 60, 2, 10, QLatin1Char('0'))
+        : QStringLiteral("%1:%2").arg(wait / 60).arg(wait % 60, 2, 10, QLatin1Char('0'));
+    const std::string day = ClockTargets::dateText(next.time);
+    listState_->setText(day == ClockTargets::dateText(std::int64_t(std::floor(*now)))
+                            ? tr("Next target, in %1").arg(in)
+                            : tr("Next target, on %1, in %2").arg(QString::fromStdString(day), in));
+    QStringList then;
+    for (size_t i = shown_ + 1; i < all.size() && then.size() < 3; i++)
+    {
+        then << QString::fromStdString(ClockTargets::timeText(all[i].time));
+    }
+    listThen_->setText(then.isEmpty() ? tr("The last one of the list.")
+                                      : tr("Then %1 · %2 left").arg(then.join(QStringLiteral(", "))).arg(all.size() - shown_));
 }
 
 // ---------------------------------------------------------------- Custom
